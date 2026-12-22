@@ -16,7 +16,7 @@ for (const [old, name] of Object.entries({ vista: "view", horas: "hours", oculto
   if (value !== null && localStorage.getItem(name) === null) localStorage.setItem(name, value);
   localStorage.removeItem(old);
 }
-const VIEWS = ["panel", "status", "timeline", "parked", "settings"];
+const VIEWS = ["panel", "status", "timeline", "parked", "settings", "about"];
 const saved = (name, other) => { try { return JSON.parse(localStorage.getItem(name)) ?? other; } catch { return other; } };
 const save = (name, value) => localStorage.setItem(name, JSON.stringify(value));
 let board = null, now = 0, hours = saved("hours", 3), selected = alone, agent = null, map = null, pip = null, composing = false;
@@ -91,7 +91,7 @@ function receive(message) {
   const { lang } = board.settings;
   // The first time, the browser knows better than the server which language you use.
   if (first && !lang) act("language", { lang: getLang() });
-  else if (lang && lang !== getLang()) { setLang(lang); translatePage(); mounted = ""; }
+  else if (lang && lang !== getLang()) { setLang(lang); translatePage(); fold(saved("folded", false)); mounted = ""; }
   draw();
 }
 
@@ -178,7 +178,7 @@ function draw() {
   document.title = `${c.waiting ? `(${c.waiting}) ` : ""}${alone ? find(alone)?.title ?? "Faro" : "Faro"}`;
   $("favicon").href = c.waiting ? "/icon-need.svg" : "/icon.svg";
   if (!alone) navigator.setAppBadge?.(c.waiting).catch(() => {});
-  $("mark").src = c.waiting ? "/icon-need.svg" : "/icon.svg";
+  $("mark").firstElementChild.src = c.waiting ? "/icon-need.svg" : "/icon.svg";
   if ($("need").textContent !== c.text) $("need").textContent = c.text;
   badge.textContent = c.waiting || "";
   wheel();
@@ -318,6 +318,7 @@ const views = {
   },
   timeline: { mount: () => slot("page"), update: minute => fill("page", [minute, hours, cards().map(s => [s.id, s.title, s.state, s.spans, projectOf(s.id)])], timeline) },
   parked: { mount: () => slot("page"), update: minute => fill("page", [minute, board.parked, asleep().map(s => [s.id, s.title, s.since])], parked) },
+  about: { mount: () => slot("page"), update: () => fill("page", board.about, about) },
   settings: { mount: () => slot("page"), update: () => fill("page", [board.settings, "Notification" in window && Notification.permission], settings) }
 };
 
@@ -697,6 +698,26 @@ function toggle(name, on, action) {
   input.onchange = async () => { if (!await act(action, { on: input.checked })) input.checked = !input.checked; };
   return input;
 }
+/** What opens when you click the lighthouse: which version this is and where it lives. */
+function about() {
+  const { version, repo, license } = board.about, mark = el("img");
+  mark.src = "/icon.svg";
+  mark.alt = "";
+  const link = (text, path = "") => { const a = el("a", "link", text); a.href = repo + path; a.target = "_blank"; a.rel = "noopener"; return a; };
+  return el("div", "about", mark, el("h2", "", "Faro"), el("p", "soft", t("Version {0}", version)),
+    link(new URL(repo).pathname.slice(1)),
+    el("p", "links", link(t("What's new"), "/blob/main/CHANGELOG.md"), link(t("Report a problem"), "/issues/new/choose"), link(t("{0} license", license), "/blob/main/LICENSE")));
+}
+
+/** The sidebar, whole or with icons only. Folded, the names show when you hover. */
+function fold(on) {
+  document.body.classList.toggle("folded", on);
+  const b = $("fold"), name = on ? t("Unfold the sidebar") : t("Fold the sidebar");
+  b.title = name;
+  b.setAttribute("aria-label", name);
+  b.setAttribute("aria-expanded", !on);
+  for (const n of document.querySelectorAll("#side [data-view][data-icon]")) if (on) n.title = n.querySelector("[data-t]").textContent; else n.removeAttribute("title");
+}
 function languages() {
   return el("div", "hours", Object.entries(LANGS).map(([code, name]) => {
     const b = el("button", "", name);
@@ -749,8 +770,9 @@ function phone(m) {
 
 for (const b of document.querySelectorAll("[data-icon]")) b.prepend(icon(b.dataset.icon));
 document.querySelector("[data-view=panel]").append(badge);
+$("fold").onclick = () => { const on = !document.body.classList.contains("folded"); save("folded", on); fold(on); };
 for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => { if (!board) return;
-  if (!query.has("view")) save("view", b.dataset.view);
+  if (!query.has("view") && b.dataset.view !== "about") save("view", b.dataset.view);
   go(b.dataset.view, null);
 };
 // At the end of the click's path: if something stopped it, like dropping a box, there is no sound.
@@ -762,5 +784,6 @@ addEventListener("keydown", e => {
   if (e.key === "Escape" && view === "status" && board && !finder.open && !document.fullscreenElement && !e.target.matches?.("input, select")) selected ? go("status", null) : go("panel");
 });
 translatePage();
+fold(saved("folded", false));
 tick();
 if (key) listen(); else locked();

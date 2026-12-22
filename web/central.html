@@ -13,7 +13,7 @@
 </head>
 <body>
   <nav id="side" aria-label="Faro">
-    <img id="mark" src="icon.svg" alt="Faro" width="38" height="38">
+    <button id="mark" data-view="about" title="About Faro" aria-label="About Faro" data-a><img src="icon.svg" alt="" width="38" height="38"></button>
     <button id="find" data-icon="search" title="Search (⌘K)" data-a><span data-t>Search</span></button>
     <button data-view="panel" data-icon="panel"><span data-t>Panel</span></button>
     <button data-view="status" data-icon="status"><span data-t>Status</span></button>
@@ -21,6 +21,7 @@
     <button data-view="parked" data-icon="parked"><span data-t>Parked</span></button>
     <button id="plan" aria-haspopup="dialog"></button>
     <button data-view="settings" data-icon="settings"><span data-t>Settings</span></button>
+    <button id="fold" data-icon="fold"></button>
   </nav>
   <main id="main"><p class="empty" data-t>Reading your sessions…</p></main>
   <dialog id="finder" aria-label="Search sessions" data-a>

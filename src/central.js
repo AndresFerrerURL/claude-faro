@@ -12,6 +12,8 @@ import { phoneServer, phoneSnapshot } from "./phone.js";
 import { qr } from "./qr.js";
 import { assets, send, stream } from "./web.js";
 
+const own = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const about = { version: own.version, repo: own.homepage.replace(/#.*$/, ""), license: own.license };
 export const PORT = Number(process.env.FARO_PORT) || 47625;
 const pages = { "/": "central.html", "/central.css": "central.css", "/central.js": "central.js", "/base.css": "base.css", "/common.js": "common.js", "/i18n.js": "i18n.js", "/es.js": "es.js", "/status.js": "status.js", "/sound.js": "sound.js",
   "/manifest.json": "central.webmanifest", "/icon.svg": "icon.svg", "/icon-need.svg": "icon-need.svg", "/icon.png": "icon.png" };
@@ -83,7 +85,7 @@ export class Central {
 
   #push(only) {
     const names = this.book.order.filter(n => n !== "General");
-    const body = { projects: this.columns.map(p => ({ ...p, cards: p.cards.map(({ hours, ...card }) => card) })), names: [...names, "General"], parked: this.#cards.filter(c => c.state === "parked").map(({ id, title, since, local }) => ({ id, title, since, local })), totals: this.#totals(), plan: this.plan.data, settings: this.#settings() };
+    const body = { projects: this.columns.map(p => ({ ...p, cards: p.cards.map(({ hours, ...card }) => card) })), names: [...names, "General"], parked: this.#cards.filter(c => c.state === "parked").map(({ id, title, since, local }) => ({ id, title, since, local })), totals: this.#totals(), plan: this.plan.data, about, settings: this.#settings() };
     const text = JSON.stringify(body);
     // Sent every minute even if nothing changes, so that "3 min ago" stays true.
     const minute = Math.floor(Date.now() / 60_000), fresh = text + minute;
