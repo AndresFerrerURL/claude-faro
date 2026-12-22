@@ -1,0 +1,259 @@
+import fs from "node:fs";
+import http from "node:http";
+import { LANGS, setLang, t } from "../web/i18n.js";
+import { Config, newKey, sameKey } from "./config.js";
+import { ProjectBook } from "./projects.js";
+import { Reader } from "./reader.js";
+import { decision } from "./requests.js";
+import { ClaudeSettings } from "./claude-settings.js";
+import { Autostart, currentPlace, localName, openFile, openURL, systemLang, systemNotice } from "./system.js";
+import { Plan } from "./plan.js";
+import { phoneServer, phoneSnapshot } from "./phone.js";
+import { qr } from "./qr.js";
+import { assets, send, stream } from "./web.js";
+
+export const PORT = Number(process.env.FARO_PORT) || 47625;
+const pages = { "/": "central.html", "/central.css": "central.css", "/central.js": "central.js", "/base.css": "base.css", "/common.js": "common.js", "/i18n.js": "i18n.js", "/es.js": "es.js", "/status.js": "status.js", "/sound.js": "sound.js",
+  "/manifest.json": "central.webmanifest", "/icon.svg": "icon.svg", "/icon-need.svg": "icon-need.svg", "/icon.png": "icon.png" };
+class Refused extends Error {}
+const label = { permission: "Asks for permission", question: "Stopped with a question", followUp: "Waiting for your answer" };
+
+/** Reads the sessions, keeps the settings, takes your answers and serves both sites: the full one, on this computer only, and the phone one. */
+export class Central {
+  #clients = new Set();
+  #notified = null;
+  #last = "";
+  #cards = [];
+  #phone = null;
+  #place = null;
+  #checking = null;
+
+  constructor({ paths, script, port = PORT, place = currentPlace, open = openURL, show = openFile, notice = systemNotice, autostart = new Autostart(script), plan = new Plan(paths) }) {
+    this.port = port;
+    this.config = new Config(paths.config);
+    setLang(this.config.data.lang ?? systemLang());
+    this.paths = paths;
+    this.reader = new Reader(paths);
+    this.book = new ProjectBook(this.config.data.projects);
+    this.claude = new ClaudeSettings(paths.claude, script);
+    this.autostart = autostart;
+    this.plan = plan;
+    this.findPlace = place;
+    this.open = open;
+    this.show = show;
+    this.notice = notice;
+    this.mobile = { state: "off" };
+    this.server = http.createServer({ requestTimeout: 0, headersTimeout: 5000, maxHeaderSize: 16384 }, (req, res) => this.#handle(req, res).catch(() => { if (!res.headersSent) send(res, 500); else res.end(); }));
+  }
+
+  async start() {
+    await new Promise((resolve, reject) => this.server.once("error", reject).listen(this.port, "127.0.0.1", resolve));
+    this.port = this.server.address().port;
+    this.tick();
+    await this.checkPhone();
+    this.timers = [setInterval(() => this.tick(), 2000), setInterval(() => this.checkPhone(), 10_000), setInterval(() => this.#askPlan(), 10_000)];
+    return this;
+  }
+  stop() {
+    this.timers?.forEach(clearInterval);
+    for (const c of this.#clients) c.res.end();
+    this.#phone?.close();
+    this.#phone?.closeAllConnections();
+    this.server.close();
+    this.server.closeAllConnections();
+  }
+  /** Only while someone is looking. */
+  async #askPlan() { if (this.#clients.size && await this.plan.refresh()) this.#push(); }
+  get url() { return `http://127.0.0.1:${this.port}/#${this.config.data.key}`; }
+
+  // What you see
+
+  tick() {
+    const { hidden, parked, removed } = this.config.data;
+    this.#cards = this.reader.board({ hidden, parked, removed });
+    this.book.place(this.#cards.filter(c => c.state !== "parked"));
+    this.config.data.projects = { ...this.book };
+    this.config.save();
+    this.#alert();
+    this.#push();
+  }
+
+  get columns() { return this.book.columns(this.#cards.filter(c => c.state !== "parked")); }
+
+  #push(only) {
+    const names = this.book.order.filter(n => n !== "General");
+    const body = { projects: this.columns.map(p => ({ ...p, cards: p.cards.map(({ hours, ...card }) => card) })), names: [...names, "General"], parked: this.#cards.filter(c => c.state === "parked").map(({ id, title, since, local }) => ({ id, title, since, local })), totals: this.#totals(), plan: this.plan.data, settings: this.#settings() };
+    const text = JSON.stringify(body);
+    // Sent every minute even if nothing changes, so that "3 min ago" stays true.
+    const minute = Math.floor(Date.now() / 60_000), fresh = text + minute;
+    if (!only && fresh === this.#last) return;
+    if (!only) this.#last = fresh;
+    const line = `{"type":"board","now":${Date.now()},"board":${text}}\n`;
+    for (const c of only ? [only] : this.#clients) c.res.write(line);
+  }
+
+  /** What all sessions add up to in the last 24 hours, parked ones included. */
+  #totals() {
+    const now = Date.now(), first = Math.floor(now / 3600_000) - 23, hours = Array(24).fill(0), projects = {};
+    for (const c of this.#cards) {
+      const name = this.book.project(c.id);
+      for (const [hour, tokens] of c.hours) {
+        if (hour < first) continue;
+        hours[hour - first] += tokens;
+        projects[name] = (projects[name] ?? 0) + tokens;
+      }
+    }
+    return { hours, first: first * 3600_000, projects: Object.entries(projects).sort((a, b) => b[1] - a[1]), tokens: hours.reduce((a, b) => a + b, 0) };
+  }
+
+  #settings() {
+    const { ready, mobile, lang } = this.config.data;
+    return {
+      ready, lang, bridge: this.claude.installed, preview: this.claude.preview, file: this.claude.file.replace(process.env.HOME ?? "\0", "~"),
+      autostart: this.autostart.supported ? this.autostart.on : null, mobile: { on: mobile.on, ip: mobile.ip, ...this.mobile }
+    };
+  }
+
+  #alert() {
+    const waiting = this.#cards.filter(c => c.state === "need"), key = c => c.id + c.stamp;
+    // The first read never notifies: what was already pending is on the page.
+    if (this.#notified) {
+      for (const c of waiting.filter(c => !this.#notified.has(key(c)))) {
+        const listening = [...this.#clients].filter(x => x.notifies), text = `${t(label[c.need.kind])}: ${c.need.text}`;
+        for (const x of listening) x.res.write(JSON.stringify({ type: "alert", id: c.id, title: c.title, text }) + "\n");
+        if (!listening.length) this.notice(c.title, text);
+      }
+    }
+    this.#notified = new Set(waiting.map(key));
+  }
+
+  // Phone site
+
+  /** One at a time: otherwise two checks at once would fight over the port. */
+  checkPhone() { return this.#checking = (this.#checking ?? Promise.resolve()).then(() => this.#checkPhone()); }
+  async #checkPhone() {
+    const { mobile } = this.config.data, place = mobile.on ? await this.findPlace() : null;
+    if (!mobile.on) return this.#closePhone({ state: "off" });
+    if (!place) return this.#closePhone({ state: "noNetwork" });
+    if (!mobile.networks.includes(place.network)) return this.#closePhone({ state: "newNetwork" });
+    if (this.#phone && this.#place?.address === place.address && this.#place.key === mobile.key) return;
+    this.#closePhone();
+    const server = phoneServer(mobile.key, () => phoneSnapshot(this.columns));
+    try {
+      await new Promise((resolve, reject) => server.once("error", reject).listen(this.port + 1, place.address, resolve));
+    } catch (e) {
+      this.mobile = { state: "failed", reason: e.code === "EADDRINUSE" ? t("Another app is using port {0}", this.port + 1) : e.message };
+      return this.#push();
+    }
+    this.#phone = server;
+    this.#place = { ...place, key: mobile.key };
+    await this.#phoneCode();
+  }
+  async #phoneCode() {
+    const { mobile } = this.config.data, name = mobile.ip ? null : await localName();
+    if (!this.#phone) return;
+    this.mobile = { state: "running", code: qr(`http://${name ?? this.#place.address}:${this.port + 1}/${mobile.key}/`) };
+    this.#push();
+  }
+  #closePhone(state) {
+    this.#phone?.close();
+    this.#phone?.closeAllConnections();
+    this.#phone = this.#place = null;
+    if (state) { this.mobile = state; this.#push(); }
+  }
+
+  // What you can do
+
+  async act(a) {
+    const { data } = this.config, find = id => this.#cards.find(c => c.id === id) ?? refuse(t("That session is gone"));
+    // Without this you could dismiss something that arrived while you were clicking.
+    const current = () => { const c = find(a.id); return c.stamp === a.stamp ? c : refuse(t("Something new just arrived in that session")); };
+    const name = value => (typeof value === "string" && value.trim().slice(0, 60)) || refuse(t("The name is missing"));
+    switch (a.type) {
+      case "answer": {
+        const request = this.reader.mailbox.pending(this.reader.isAlive).find(r => r.id === a.request) ?? refuse(t("Already answered in Claude"));
+        this.reader.mailbox.answer(request.id, decision(request, a) ?? refuse(t("Some answers are missing")));
+        break;
+      }
+      case "seen": { const c = current(); data.hidden[c.id] = c.stamp; break; }
+      case "park": { const c = current(); data.parked[c.id] = c.stamp; break; }
+      // Removing it also marks it as seen. It comes back by itself as soon as you do something in it.
+      case "remove": { const c = current(); if (!["done", "idle"].includes(c.state)) refuse(t("That session has not finished")); data.hidden[c.id] = data.removed[c.id] = c.stamp; break; }
+      case "restore": delete data.removed[find(a.id).id]; break;
+      case "move": this.book.move(find(a.id).id, name(a.name)); break;
+      case "rename": this.book.rename(name(a.old), name(a.name)); break;
+      case "open": {
+        const c = find(a.id);
+        if (!c.local) refuse(t("That session is in your terminal"));
+        this.open(`claude://claude.ai/epitaxy/${c.id}`);
+        break;
+      }
+      case "file": {
+        const file = this.reader.fileOf(a.owner, a.name) ?? refuse(t("That file is not on the list"));
+        if (!fs.existsSync(file)) refuse(t("That file is no longer there"));
+        if (!await this.show(file)) refuse(t("Could not open it"));
+        break;
+      }
+      case "language":
+        if (!Object.hasOwn(LANGS, a.lang)) refuse(t("Unknown action"));
+        data.lang = a.lang;
+        setLang(a.lang);
+        // Everything already read was written in the other language. What was already pending is not news.
+        this.reader = new Reader(this.paths);
+        this.#notified = null;
+        break;
+      case "bridge": if (a.on === true) this.claude.install(); else this.claude.uninstall(); break;
+      case "autostart": this.autostart.set(a.on === true); break;
+      case "ready": data.ready = true; break;
+      case "mobile":
+        data.mobile.on = a.on === true;
+        // Turning it on also trusts the current network.
+        if (data.mobile.on) { const place = await this.findPlace(); if (place && !data.mobile.networks.includes(place.network)) data.mobile.networks.push(place.network); }
+        await this.checkPhone();
+        break;
+      case "mobileKey": data.mobile.key = newKey(); await this.checkPhone(); break;
+      case "mobileIP": data.mobile.ip = a.on === true; await this.#phoneCode(); break;
+      case "stop": setTimeout(() => { this.stop(); process.exit(0); }, 100); break;
+      default: refuse(t("Unknown action"));
+    }
+    const ids = new Set(this.#cards.map(c => c.id));
+    for (const table of [data.hidden, data.parked, data.removed]) for (const id in table) if (!ids.has(id)) delete table[id];
+    this.tick();
+    this.config.save();
+  }
+
+  // Full site. Commands are approved from here, so every request has to prove it comes from your page.
+
+  async #handle(req, res) {
+    const here = `127.0.0.1:${this.port}`, [path, query] = req.url.split("?");
+    if (req.headers.host === `localhost:${this.port}` && req.method === "GET" && path === "/") return send(res, 302, undefined, "", { Location: `http://${here}/` });
+    if (req.headers.host !== here) return send(res, 403);
+    if (req.headers.origin && req.headers.origin !== `http://${here}`) return send(res, 403);
+    if (!path.startsWith("/api/")) {
+      const file = req.method === "GET" && Object.hasOwn(pages, path) ? assets.get(pages[path]) : null;
+      return file ? send(res, 200, file.type, file.body) : send(res, 404);
+    }
+    if (!sameKey(req.headers["x-faro-key"], this.config.data.key)) return send(res, 401);
+    const route = `${req.method} ${path}`;
+    if (route === "GET /api/ping") return send(res, 200, "application/json", '{"faro":true}');
+    if (route === "GET /api/stream") {
+      const client = { res, notifies: query === "avisos=1" };
+      stream(res);
+      this.#clients.add(client);
+      this.#askPlan();
+      const beat = setInterval(() => res.write("\n"), 15_000);
+      res.on("close", () => { clearInterval(beat); this.#clients.delete(client); });
+      return this.#push(client);
+    }
+    if (route !== "POST /api/act") return send(res, 404);
+    if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415);
+    let body = "";
+    for await (const part of req) { body += part; if (body.length > 100_000) return send(res, 413); }
+    try {
+      const action = JSON.parse(body);
+      await this.act(action);
+      send(res, 200, "application/json", "{}");
+    } catch (e) { send(res, 400, "application/json", JSON.stringify({ error: e instanceof SyntaxError ? t("Could not read that") : e.message })); }
+  }
+}
+function refuse(reason) { throw new Refused(reason); }

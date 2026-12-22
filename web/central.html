@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c0c0d" media="(prefers-color-scheme: dark)">
+  <title>Faro</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" id="favicon" href="icon.svg">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="central.css">
+</head>
+<body>
+  <nav id="side" aria-label="Faro">
+    <img id="mark" src="icon.svg" alt="Faro" width="38" height="38">
+    <button id="find" data-icon="search" title="Search (⌘K)" data-a><span data-t>Search</span></button>
+    <button data-view="panel" data-icon="panel"><span data-t>Panel</span></button>
+    <button data-view="status" data-icon="status"><span data-t>Status</span></button>
+    <button data-view="timeline" data-icon="timeline"><span data-t>Timeline</span></button>
+    <button data-view="parked" data-icon="parked"><span data-t>Parked</span></button>
+    <button id="plan" aria-haspopup="dialog"></button>
+    <button data-view="settings" data-icon="settings"><span data-t>Settings</span></button>
+  </nav>
+  <main id="main"><p class="empty" data-t>Reading your sessions…</p></main>
+  <dialog id="finder" aria-label="Search sessions" data-a>
+    <input type="text" placeholder="Search sessions" aria-label="Search sessions" data-a autocomplete="off" role="combobox" aria-expanded="true" aria-controls="found">
+    <ul id="found" role="listbox"></ul>
+  </dialog>
+  <p id="down" role="alert" hidden></p>
+  <p id="need" class="unseen" role="status"></p>
+  <p id="toast" role="status" hidden></p>
+  <script type="module" src="central.js"></script>
+</body>
+</html>

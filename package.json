@@ -1,0 +1,19 @@
+{
+  "name": "claude-faro",
+  "version": "1.0.0",
+  "description": "A local control panel for all your Claude Code sessions and subagents",
+  "keywords": ["claude", "claude-code", "dashboard", "subagents", "agents", "local-first"],
+  "homepage": "https://github.com/AndresFerrerURL/claude-faro#readme",
+  "bugs": "https://github.com/AndresFerrerURL/claude-faro/issues",
+  "repository": { "type": "git", "url": "git+https://github.com/AndresFerrerURL/claude-faro.git" },
+  "license": "MIT",
+  "type": "module",
+  "bin": { "faro": "bin/faro.js" },
+  "files": ["bin", "src", "web"],
+  "engines": { "node": ">=20.14" },
+  "scripts": {
+    "test": "node --test --test-force-exit --test-timeout=10000",
+    "demo": "node scripts/demo.js",
+    "setup": "npm pack --silent && npm install --global --silent ./claude-faro-1.0.0.tgz && rm claude-faro-1.0.0.tgz"
+  }
+}

@@ -1,0 +1,33 @@
+name: Something is not working
+description: Faro breaks, shows something wrong or behaves oddly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Thank you! English or Spanish, both are fine. **Please don't paste real conversations, keys or paths**: `npm run demo` is handy for screenshots."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      placeholder: |
+        1. Open Status
+        2. …
+  - type: dropdown
+    id: demo
+    attributes:
+      label: Does it also happen in the demo (npm run demo)?
+      options: ["Yes", "No", "I haven't tried"]
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Operating system, `node --version`, `claude --version` and browser
+      placeholder: macOS 27, Node 24, Claude Code 2.1.354, Chrome
+    validations:
+      required: true

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c0c0d" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Faro">
+  <title>Faro</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-square.png">
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="phone.css">
+</head>
+<body>
+  <header>
+    <h1 id="count">Faro</h1>
+    <p id="need" role="status" data-t>Connecting to your computer…</p>
+  </header>
+  <main id="main"></main>
+  <nav aria-label="View" data-a>
+    <button id="projects" aria-pressed="true" data-t>Projects</button>
+    <button id="timeline" aria-pressed="false" data-t>Timeline</button>
+  </nav>
+  <script type="module" src="phone.js"></script>
+</body>
+</html>
