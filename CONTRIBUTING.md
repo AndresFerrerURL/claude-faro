@@ -56,6 +56,16 @@ A small program, the *central*, reads Claude's files every two seconds and serve
 
 When you write a new text in the code, use `t("Text in English")` and add it to every language file. If you don't speak one of them, say so in the pull request and someone will help.
 
+## How a change gets in
+
+Nobody but the maintainer can write to this repository, so everything arrives as a pull request:
+
+1. [Fork the repository](https://github.com/AndresFerrerURL/claude-faro/fork) and make your change in a branch of your copy.
+2. Open a pull request against `main`. The tests run by themselves on Linux and macOS. If it is your first one, they wait until the maintainer allows them.
+3. The maintainer reviews it, may ask for changes, and decides whether to merge it.
+
+It is a project made in spare time: if a few days go by without an answer, a comment on the pull request is welcome.
+
 ## Before you open a pull request
 
 - `npm test` passes.

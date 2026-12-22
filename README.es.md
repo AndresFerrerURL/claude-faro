@@ -2,9 +2,9 @@
 
 <img src="web/icon.svg" width="96" alt="">
 
-# Faro
+# Faro, un panel de control para Claude Code
 
-**Un panel de control local para todas tus sesiones y subagentes de Claude Code.**
+**Un solo panel, en tu ordenador, para seguir todas tus sesiones y subagentes de Claude Code.**
 
 Ve de un vistazo qué hace cada una, cuáles han terminado y cuáles te están esperando.
 
@@ -83,6 +83,16 @@ Un color por estado: 🔵 trabajando, 🟣 pensando, 🟠 te espera, 🟢 listo,
 ## Privado por diseño
 
 Faro funciona en tu ordenador y no sale de él: sin servidor, sin cuenta, sin telemetría y sin dependencias. Solo lee los archivos que Claude Code ya guarda en tu disco, nunca tus credenciales. La web completa solo escucha en `127.0.0.1` y exige una clave que solo tiene tu navegador. Los detalles están en [SECURITY.md](SECURITY.md) (en inglés).
+
+## Preguntas
+
+**¿Cómo veo todas mis sesiones de Claude Code en un solo sitio?** Instala Faro y escribe `faro`. Encuentra tus sesiones solo, sean del proyecto que sean, y no hay nada que configurar.
+
+**¿Puedo ver qué hacen los subagentes?** Sí. Cada uno cuelga de la sesión que lo lanzó, con su encargo, su modelo y cuánto lleva.
+
+**¿Gasta tokens o límite de mi plan?** No. Lee archivos que ya están en tu disco, y preguntar por el límite del plan no gasta tokens.
+
+**¿Funciona con la app de escritorio de Claude?** Sí, está pensado para ella. Las sesiones de terminal también salen.
 
 ## Ten en cuenta
 

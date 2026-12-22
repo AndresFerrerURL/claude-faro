@@ -2,9 +2,9 @@
 
 <img src="web/icon.svg" width="96" alt="">
 
-# Faro
+# Faro, a control panel for Claude Code
 
-**A local control panel for all your Claude Code sessions and subagents.**
+**One local dashboard to monitor all your Claude Code sessions and subagents.**
 
 See at a glance what each one is doing, which ones are done, and which ones are waiting for you.
 
@@ -119,6 +119,18 @@ Faro runs on your computer and stays there.
 - If anything fails while you are approving something from Faro, nothing gets approved: Claude's own prompt decides, as always.
 
 The details, and how to report a problem, are in [SECURITY.md](SECURITY.md).
+
+## Questions
+
+**How do I see all my Claude Code sessions in one place?** Install Faro and run `faro`. It finds your sessions by itself, whatever the project, and there is nothing to configure.
+
+**Can I see what the subagents are doing?** Yes. Each one hangs from the session that launched it, with its task, its model and how long it has been running.
+
+**Does it spend tokens or use my Claude limits?** No. It reads files that are already on your disk, and asking for your plan limits spends no tokens.
+
+**Does it work with the Claude desktop app?** Yes, that is what it is built around. Sessions from the terminal show up too.
+
+**Can I use it from my phone?** Yes, [on your own Wi-Fi](#on-your-phone-at-home), to look but not to touch.
 
 ## Good to know
 
