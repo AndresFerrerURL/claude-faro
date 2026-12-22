@@ -185,7 +185,7 @@ test("subagents: what they do, their result and who launched them", t => {
   assert.ok(!JSON.stringify(all).includes("secret"));
 });
 test("files changed by a command: only those it names and that were saved while it ran", t => {
-  const s = sandbox(t), folder = fs.mkdtempSync(new URL("./tmp-", import.meta.url).pathname), stamp = at => new Date(s.now + at * 1000).toISOString();
+  const s = sandbox(t), folder = fs.mkdtempSync(new URL("../tmp-", import.meta.url).pathname), stamp = at => new Date(s.now + at * 1000).toISOString();
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
   fs.mkdirSync(`${folder}/web`);
   const save = (name, at) => { fs.writeFileSync(`${folder}/${name}`, "x"); fs.utimesSync(`${folder}/${name}`, s.now / 1000 + at, s.now / 1000 + at); };

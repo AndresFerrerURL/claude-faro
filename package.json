@@ -12,7 +12,7 @@
   "files": ["bin", "src", "web"],
   "engines": { "node": ">=20.14" },
   "scripts": {
-    "test": "node --test --test-force-exit --test-timeout=10000",
+    "test": "node --test --test-timeout=10000",
     "demo": "node scripts/demo.js",
     "setup": "npm pack --silent && npm install --global --silent ./claude-faro-1.0.0.tgz && rm claude-faro-1.0.0.tgz"
   }

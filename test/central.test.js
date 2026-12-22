@@ -12,7 +12,7 @@ async function central(t, more = {}) {
   s.session({ status: "busy" });
   s.live({ status: "busy", pid: process.pid });
   s.log([s.human("my secret request")]);
-  const c = await new Central({ paths: s.paths, script: "/x/bin/faro.js", port: 0, place: async () => home, open: u => opened.push(u), notice: (...n) => notices.push(n), plan: { data: { state: "loading", limits: [], at: 0 }, refresh: async () => false }, autostart: { supported: false }, ...more }).start();
+  const c = await new Central({ paths: s.paths, script: "/x/bin/faro.js", port: 0, phonePort: 0, place: async () => home, open: u => opened.push(u), notice: (...n) => notices.push(n), plan: { data: { state: "loading", limits: [], at: 0 }, refresh: async () => false }, autostart: { supported: false }, ...more }).start();
   t.after(() => c.stop());
   /** With http and not fetch, so Host and Origin can be faked. */
   const ask = (path, { method = "GET", headers = {}, body, port = c.port } = {}) => new Promise((resolve, reject) => {
@@ -105,11 +105,12 @@ test("notifies once about what is new, and not about what was there", async t =>
   assert.equal(notices.length, 1);
 });
 test("phone: off by default, read-only, with a key and nothing private", async t => {
-  const { c, act, ask } = await central(t), port = c.port + 1, at = (path, more = {}) => ask(path, { port, ...more });
-  await assert.rejects(at("/"));
+  const { c, act, ask } = await central(t);
+  assert.equal(c.phoneAt, null);
   c.reader.mailbox.post("cli", "Bash", { command: "cat private-key" }, process.pid);
   await act({ type: "mobile", on: true });
   assert.equal(c.mobile.state, "running");
+  const at = (path, more = {}) => ask(path, { port: c.phoneAt, ...more });
   const key = c.config.data.mobile.key, mainKey = c.config.data.key;
   for (const path of ["/", "/data", `/${mainKey}/data`, `/${key.slice(1)}/data`, `/${key}x/data`, `/${key}`, `/${key}/../data`, `/${key}/central.js`, `/${key}/constructor`, `/${key}/api/act`]) {
     const r = await at(path);
@@ -123,8 +124,10 @@ test("phone: off by default, read-only, with a key and nothing private", async t
   await act({ type: "mobileKey" });
   assert.equal((await at(`/${key}/data`)).status, 404);
   assert.equal((await at(`/${c.config.data.mobile.key}/data`)).status, 200);
+  const { phoneAt } = c;
   await act({ type: "mobile", on: false });
-  await assert.rejects(at(`/${c.config.data.mobile.key}/data`));
+  assert.equal(c.phoneAt, null);
+  await assert.rejects(ask(`/${c.config.data.mobile.key}/data`, { port: phoneAt }));
 });
 test("the phone site turns off on another network and comes back on yours", async t => {
   let here = home;

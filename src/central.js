@@ -28,8 +28,9 @@ export class Central {
   #place = null;
   #checking = null;
 
-  constructor({ paths, script, port = PORT, place = currentPlace, open = openURL, show = openFile, notice = systemNotice, autostart = new Autostart(script), plan = new Plan(paths) }) {
+  constructor({ paths, script, port = PORT, phonePort = port + 1, place = currentPlace, open = openURL, show = openFile, notice = systemNotice, autostart = new Autostart(script), plan = new Plan(paths) }) {
     this.port = port;
+    this.phonePort = phonePort;
     this.config = new Config(paths.config);
     setLang(this.config.data.lang ?? systemLang());
     this.paths = paths;
@@ -140,21 +141,23 @@ export class Central {
     this.#closePhone();
     const server = phoneServer(mobile.key, () => phoneSnapshot(this.columns));
     try {
-      await new Promise((resolve, reject) => server.once("error", reject).listen(this.port + 1, place.address, resolve));
+      await new Promise((resolve, reject) => server.once("error", reject).listen(this.phonePort, place.address, resolve));
     } catch (e) {
-      this.mobile = { state: "failed", reason: e.code === "EADDRINUSE" ? t("Another app is using port {0}", this.port + 1) : e.message };
+      this.mobile = { state: "failed", reason: e.code === "EADDRINUSE" ? t("Another app is using port {0}", this.phonePort) : e.message };
       return this.#push();
     }
     this.#phone = server;
-    this.#place = { ...place, key: mobile.key };
+    this.#place = { ...place, key: mobile.key, port: server.address().port };
     await this.#phoneCode();
   }
   async #phoneCode() {
     const { mobile } = this.config.data, name = mobile.ip ? null : await localName();
     if (!this.#phone) return;
-    this.mobile = { state: "running", code: qr(`http://${name ?? this.#place.address}:${this.port + 1}/${mobile.key}/`) };
+    this.mobile = { state: "running", code: qr(`http://${name ?? this.#place.address}:${this.#place.port}/${mobile.key}/`) };
     this.#push();
   }
+  /** Where the phone page is listening right now, or null. */
+  get phoneAt() { return this.#place?.port ?? null; }
   #closePhone(state) {
     this.#phone?.close();
     this.#phone?.closeAllConnections();
