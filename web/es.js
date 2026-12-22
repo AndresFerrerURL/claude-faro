@@ -1,5 +1,8 @@
 // Spanish. The keys are the English texts, exactly as they appear in the code; {0}, {1}… are filled in.
 export default {
+  "Every cable is a session. A pulse is something it has just done.": "Cada cable es una sesión. Un impulso es algo que acaba de hacer.",
+  "No connection": "Sin conexión",
+  "Is the computer on and on the same network?": "¿Está el ordenador encendido y en la misma red?",
   "1 more finished": "1 más terminado",
   "1 needs you": "1 te necesita",
   "1 session": "1 sesión",
@@ -108,7 +111,6 @@ export default {
   "Network not recognised. It needs Wi-Fi or a cable and, for now, a Mac.": "No reconozco la red. Hace falta una wifi o un cable y, de momento, un Mac.",
   "New name for “{0}”": "Nuevo nombre para «{0}»",
   "New project…": "Nuevo proyecto…",
-  "No connection. Is the computer on and on the same network?": "Sin conexión. ¿Está el ordenador encendido y en la misma red?",
   "No recent sessions": "No hay sesiones recientes",
   "No recent sessions on your computer.": "No hay sesiones recientes en tu ordenador.",
   "No recent sessions. When you start one in Claude, it will show up here.": "No hay sesiones recientes. Cuando empieces una en Claude, aparecerá aquí.",
@@ -146,7 +148,6 @@ export default {
   "Plan limits": "Límite del plan",
   "Plan limits. {0}": "Límite del plan. {0}",
   "Project": "Proyecto",
-  "Projects": "Proyectos",
   "QR code to open Faro on your phone": "Código QR para abrir Faro en el móvil",
   "Quiet": "Sin moverse",
   "Quiet for {0}": "Sin moverse {0}",

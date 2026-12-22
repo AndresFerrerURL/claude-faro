@@ -1,5 +1,5 @@
 import { LANGS, getLang, setLang, t, translatePage } from "./i18n.js";
-import { $, age, ago, bar, count, el, icon, lane, legend, live, pulse, status, steps, tick, wants } from "./common.js";
+import { $, age, ago, amount, bar, clock as time, count, drawWheel, el, icon, lane, legend, limitRows, live, pulse, status, steps, tick, tightest, wants } from "./common.js";
 import { sound, voice } from "./sound.js";
 import { statusMap } from "./status.js";
 
@@ -100,9 +100,6 @@ function receive(message) {
 const cards = () => board.projects.flatMap(p => p.cards);
 const find = id => cards().find(c => c.id === id);
 const projectOf = id => board.projects.find(p => p.cards.some(c => c.id === id))?.name ?? "";
-const time = ms => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const number = (n, digits) => n.toLocaleString(getLang(), { maximumFractionDigits: digits });
-const amount = n => n >= 1e6 ? `${number(n / 1e6, 1)} M` : n >= 1000 ? `${number(n / 1000, 0)} k` : `${n}`;
 const effort = { low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" };
 function button(text, cls, action, disabled = false) {
   const b = el("button", `btn ${cls}`, text);
@@ -322,24 +319,12 @@ const views = {
   settings: { mount: () => slot("page"), update: () => fill("page", [board.settings, "Notification" in window && Notification.permission], settings) }
 };
 
-/** "at 22:20", "tomorrow at 9:00" or "on Friday at 14:00". */
-function when(ms) {
-  const day = d => new Date(d).setHours(0, 0, 0, 0), days = Math.round((day(ms) - day(now)) / 86_400_000);
-  return days < 1 ? t("at {0}", time(ms)) : days === 1 ? t("tomorrow at {0}", time(ms)) : t("on {0} at {1}", new Date(ms).toLocaleDateString(getLang(), { weekday: "long" }), time(ms));
-}
-const limitName = l => l.kind === "session" ? t("5 hours") : l.kind === "weekly_all" ? t("Week") : l.only ? t("Week, {0} only", l.only) : l.kind.replaceAll("_", " ");
 /** The wheel in the sidebar. Shows the 5 hours, or whichever is about to run out. */
 function wheel() {
-  const { state, limits } = board.plan, main = limits.filter(l => l.low).sort((a, b) => b.used - a.used)[0] ?? limits[0], b = $("plan"), text = JSON.stringify([state, main, getLang()]);
+  const { state, limits } = board.plan, main = tightest(limits), b = $("plan"), text = JSON.stringify([state, main, getLang()]);
   if (b.signature === text) return;
   b.signature = text;
-  const svg = icon("work"), ring = cls => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); for (const [k, v] of Object.entries({ class: cls, cx: 8, cy: 8, r: 6.2, pathLength: 100 })) c.setAttribute(k, v); return c; }, used = ring("used");
-  used.setAttribute("stroke-dasharray", `${main?.used ?? 0} 100`);
-  svg.replaceChildren(ring("rail"), ...(main?.used ? [used] : []));
-  b.className = main?.low ? "low" : "";
-  b.title = main ? t("{0}: {1}% used", limitName(main), main.used) : t("Plan limits");
-  b.setAttribute("aria-label", t("Plan limits. {0}", b.title));
-  b.replaceChildren(svg);
+  drawWheel(b, main);
 }
 let planOpen = false;
 $("plan").onpointerdown = () => { planOpen = !!document.querySelector(".plan-info"); };
@@ -356,12 +341,7 @@ function plan({ state, limits, at }) {
     const command = "claude auth login", copy = button(t("Copy"), "", async () => { try { await navigator.clipboard.writeText(command); toast(t("Copied. Paste it in your terminal.")); } catch { toast(t("The browser would not allow copying")); } });
     return el("div", "limits", el("p", "quiet", help), state === "login" && el("div", "command", el("code", "", command), copy));
   }
-  return el("div", "limits", limits.map(l => {
-    const fill = el("i"), box = el("div", l.low ? "limit low" : "limit", el("div", "row", el("span", "", limitName(l)), el("b", "", t("{0}%", l.used))), el("div", "tank", fill), l.resets && el("p", "soft", t("Resets {0}", when(l.resets))));
-    fill.style.width = `${l.used}%`;
-    box.title = t("{0}% left", 100 - l.used);
-    return box;
-  }), now - at > 900_000 && el("p", "soft", t("As of {0} ago", ago(now, at))));
+  return el("div", "limits", limitRows(limits, now), now - at > 900_000 && el("p", "soft", t("As of {0} ago", ago(now, at))));
 }
 function usage() {
   const { hours: list, first, projects } = board.totals, top = Math.max(...list, 1);
@@ -704,7 +684,7 @@ function about() {
   mark.src = "/icon.svg";
   mark.alt = "";
   const link = (text, path = "") => { const a = el("a", "link", text); a.href = repo + path; a.target = "_blank"; a.rel = "noopener"; return a; };
-  return el("div", "about", mark, el("h2", "", "Faro"), el("p", "soft", t("Version {0}", version)),
+  return el("div", "about", mark, el("h2", "", "Claude Faro"), el("p", "soft", t("Version {0}", version)),
     link(new URL(repo).pathname.slice(1)),
     el("p", "links", link(t("What's new"), "/blob/main/CHANGELOG.md"), link(t("Report a problem"), "/issues/new/choose"), link(t("{0} license", license), "/blob/main/LICENSE")));
 }

@@ -1,6 +1,6 @@
 {
   "name": "claude-faro",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A local control panel for all your Claude Code sessions and subagents",
   "keywords": ["claude", "claude-code", "dashboard", "subagents", "agents", "local-first"],
   "homepage": "https://github.com/AndresFerrerURL/claude-faro#readme",

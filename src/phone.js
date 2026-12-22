@@ -3,21 +3,22 @@ import { getLang } from "../web/i18n.js";
 import { sameKey } from "./config.js";
 import { assets, send } from "./web.js";
 
-/** What the phone sees. No commands, no paths and none of what you asked: it travels unencrypted over your network. */
-export function phoneSnapshot(columns, now = Date.now()) {
+/** What the phone sees. No commands, no paths, no file lists and none of what you asked: it travels unencrypted over your network. */
+export function phoneSnapshot(columns, plan, now = Date.now()) {
   const oldest = now - 24 * 3600_000;
   return {
-    now, lang: getLang(),
-    projects: columns.map(({ name, cards }) => ({ name, cards: cards.map(c => ({
-      id: c.id, title: c.title, state: c.state, text: c.need?.text ?? c.now, since: c.since, progress: c.progress, steps: c.steps,
-      agents: c.agents.filter(a => a.state === "running").map(({ name, state, started }) => ({ name, state, started })),
+    now, lang: getLang(), plan: { state: plan.state, limits: plan.limits },
+    sessions: columns.flatMap(({ name: project, cards }) => cards.map(c => ({
+      id: c.id, project, title: c.title, state: c.state, recent: c.recent, doing: c.doing, need: c.need, request: !!c.request, now: c.now, since: c.since,
+      progress: c.progress, steps: c.steps, beats: c.beats, acts: c.acts, model: c.model, context: c.context,
+      agents: c.agents.filter(a => a.state === "running").map(({ id, parent, name, state, doing, started, acts }) => ({ id, parent, name, state, doing, started, acts })),
       spans: c.spans.filter(s => (s[2] || now) > oldest).map(([kind, from, to]) => [kind, Math.max(from, oldest), to]), remote: c.remote
-    })) }))
+    })))
   };
 }
 
 const files = { "": "phone.html", "phone.css": "phone.css", "phone.js": "phone.js", "base.css": "base.css", "common.js": "common.js", "i18n.js": "i18n.js", "es.js": "es.js",
-  "manifest.json": "phone.webmanifest", "icon.svg": "icon.svg", "icon-square.png": "icon-square.png" };
+  "manifest.json": "phone.webmanifest", "icon.svg": "icon.svg", "icon-need.svg": "icon-need.svg", "icon-square.png": "icon-square.png" };
 
 /** Phone site: read-only, on a single address of your network, and only for whoever brings the key in the URL. */
 export function phoneServer(key, snapshot) {

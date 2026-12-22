@@ -83,10 +83,28 @@ The icon also moves differently depending on what the agent is doing: writing, r
 
 ![The timeline, with a bar per session showing when it worked, waited and finished](docs/timeline.png)
 
+### On your phone, at home
+
+![Three phones: what needs you, the Status map stood on end, and the timeline with your plan limits](docs/phone.png)
+
+Leave the computer working and keep an eye on it from the sofa. Faro can serve a second page, just for looking, to the phones on your own Wi-Fi. There is no app to install and nothing goes through the internet.
+
+![Your computer, your Wi-Fi and your phone, all inside your home. Faro sends nothing to the internet](docs/home.svg)
+
+1. On your computer, open Faro and turn on **Settings › View on your phone**.
+2. With the phone on the **same Wi-Fi**, scan the QR code with its camera.
+3. Optional: add the page to your home screen, and it opens like an app.
+
+It has the Panel, Status and the timeline, with the same colours as on your computer. When a session needs you, **Answer in Claude** opens it in the Claude app on your phone, as long as that session is connected to [Remote Control](https://code.claude.com/docs/en/remote-control).
+
+- **It is read-only.** Nothing can be approved, answered or changed from that page.
+- **It is not encrypted**, so it never shows commands, paths or what you asked. It does show titles, questions and what each session is doing. Use it at home, not on shared networks. If your computer joins another network, it turns itself off.
+- **If it doesn't open**, choose *It won't open: use the IP address* under the QR code. Guest networks often keep devices from seeing each other, and your firewall may ask you to let Node accept connections.
+- The computer needs to be a Mac for now. The phone can be any.
+
 ### And also
 
 - **Answer from Faro** *(off by default)*: approve permissions and answer multiple-choice questions without switching windows.
-- **On your phone** *(off by default)*: a read-only page on your own network. Scan a QR code and leave it on the table.
 - **Notifications**, light and dark mode, keyboard search with <kbd>⌘K</kbd>, and quiet click sounds you can turn off.
 - **English and Spanish.** [Adding yours](CONTRIBUTING.md#add-a-language) is translating one file.
 

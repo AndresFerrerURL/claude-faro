@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- The phone page has been redesigned to match the big one: colours by state, live icons, running subagents, plan limits and its own Status map.
+- `npm run demo -- --phone` to try it with made-up data.
+
 ## 1.1.0
 
 - The sidebar can be folded.

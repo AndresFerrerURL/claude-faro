@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" role="img" aria-label="Your computer, your Wi-Fi and your phone, all inside your home. Faro sends nothing to the internet." font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="1" y="1" width="998" height="468" rx="18" fill="#0c0c0d" stroke="#29292b" stroke-width="2"/>
+  <!-- The house -->
+  <path d="M60 428V186L402 44l342 142v242z" fill="#161618" stroke="#56575c" stroke-width="3" stroke-linejoin="round"/>
+  <text x="402" y="104" fill="#9c9c9f" font-size="19" font-weight="600" text-anchor="middle">Your home network</text>
+  <!-- Cables -->
+  <g fill="none" stroke-linecap="round" stroke-width="6">
+    <path d="M262 268C300 318 326 318 362 280" stroke="#74adff"/>
+    <path d="M442 280C486 322 520 322 566 270" stroke="#74adff"/>
+  </g>
+  <g fill="#74adff"><circle cx="262" cy="268" r="8"/><circle cx="362" cy="280" r="8"/><circle cx="442" cy="280" r="8"/><circle cx="566" cy="270" r="8"/></g>
+  <!-- The computer -->
+  <rect x="108" y="192" width="154" height="104" rx="9" fill="#0c0c0d" stroke="#f4f4f4" stroke-width="4"/>
+  <path d="M90 306h190l-10 12H100z" fill="#f4f4f4"/>
+  <g transform="translate(146 199) scale(.17)"><g fill="#f4f4f4"><path d="M206 214h100l28 206H178zM196 184h120v22H196zM256 78l50 42H206zM160 432h192v24H160z"/></g><path d="M199 266h114l6 44H193zM188 354h136l6 44H182z" fill="#0c0c0d"/><path d="M216 128h80v48h-80z" fill="#ff5c1f"/></g>
+  <!-- The router -->
+  <rect x="362" y="262" width="80" height="34" rx="8" fill="#f4f4f4"/><circle cx="380" cy="279" r="4" fill="#178a45"/><circle cx="394" cy="279" r="4" fill="#178a45"/>
+  <g fill="none" stroke="#f4f4f4" stroke-width="5" stroke-linecap="round"><path d="M388 242q14-13 28 0"/><path d="M376 227q26-24 52 0"/><path d="M364 212q38-35 76 0"/></g>
+  <!-- The phone -->
+  <rect x="566" y="186" width="74" height="132" rx="13" fill="#0c0c0d" stroke="#f4f4f4" stroke-width="4"/>
+  <rect x="577" y="204" width="52" height="25" rx="4" fill="#ff5c1f"/><rect x="577" y="235" width="52" height="19" rx="4" fill="none" stroke="#4fca7d" stroke-width="2.5"/><rect x="577" y="260" width="52" height="19" rx="4" fill="#38393d"/><rect x="577" y="285" width="52" height="19" rx="4" fill="#38393d"/>
+  <g text-anchor="middle" fill="#f4f4f4" font-size="18" font-weight="700"><text x="185" y="350">Your computer</text><text x="402" y="350">Your Wi-Fi</text><text x="603" y="350">Your phone</text></g>
+  <g text-anchor="middle" fill="#9c9c9f" font-size="15"><text x="185" y="374">The full page, only here</text><text x="185" y="395">127.0.0.1:47625</text><text x="402" y="374">Same network</text><text x="402" y="395">for both</text><text x="603" y="374">A read-only page</text><text x="603" y="395">your-mac.local:47626</text></g>
+  <!-- Outside -->
+  <path d="M762 262h62" stroke="#56575c" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 14"/>
+  <path d="M782 246l24 32M806 246l-24 32" stroke="#ff5c1f" stroke-width="6" stroke-linecap="round"/>
+  <path d="M858 296h72a27 27 0 0 0 4-54 40 40 0 0 0-76-9 32 32 0 0 0 0 63z" fill="none" stroke="#56575c" stroke-width="4"/>
+  <g text-anchor="middle"><text x="894" y="350" fill="#f4f4f4" font-size="18" font-weight="700">Internet</text><text x="894" y="374" fill="#9c9c9f" font-size="15">Faro sends nothing</text></g>
+</svg>

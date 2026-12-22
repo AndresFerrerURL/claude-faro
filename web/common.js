@@ -1,4 +1,4 @@
-import { t } from "./i18n.js";
+import { getLang, t } from "./i18n.js";
 
 export const $ = id => document.getElementById(id);
 
@@ -117,7 +117,7 @@ export function count(cards) {
 }
 
 const names = { work: "Working", need: "Waiting for you", pause: "Paused", done: "Finished" };
-const clock = ms => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+export const clock = ms => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 export function lane(s, now, hours) {
   const box = el("div", "lane"), start = now - hours * 3600_000;
   for (const [kind, from, to] of s.spans) {
@@ -132,3 +132,33 @@ export function lane(s, now, hours) {
   return box;
 }
 export const legend = () => el("div", "legend", Object.entries(names).map(([kind, name]) => el("span", "", el("i", "", el("div", `span ${kind}`)), t(name))));
+
+const number = (n, digits) => n.toLocaleString(getLang(), { maximumFractionDigits: digits });
+export const amount = n => n >= 1e6 ? `${number(n / 1e6, 1)} M` : n >= 1000 ? `${number(n / 1000, 0)} k` : `${n}`;
+
+// Plan limits
+
+/** "at 22:20", "tomorrow at 9:00" or "on Friday at 14:00". */
+function when(ms, now) {
+  const day = d => new Date(d).setHours(0, 0, 0, 0), days = Math.round((day(ms) - day(now)) / 86_400_000);
+  return days < 1 ? t("at {0}", clock(ms)) : days === 1 ? t("tomorrow at {0}", clock(ms)) : t("on {0} at {1}", new Date(ms).toLocaleDateString(getLang(), { weekday: "long" }), clock(ms));
+}
+const limitName = l => l.kind === "session" ? t("5 hours") : l.kind === "weekly_all" ? t("Week") : l.only ? t("Week, {0} only", l.only) : l.kind.replaceAll("_", " ");
+/** The 5 hours, or whichever is about to run out. */
+export const tightest = limits => limits.filter(l => l.low).sort((a, b) => b.used - a.used)[0] ?? limits[0];
+/** The wheel that shows how much of a limit is gone, inside the button that explains it. */
+export function drawWheel(button, limit) {
+  const svg = icon("work"), ring = cls => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); for (const [k, v] of Object.entries({ class: cls, cx: 8, cy: 8, r: 6.2, pathLength: 100 })) c.setAttribute(k, v); return c; }, used = ring("used");
+  svg.setAttribute("class", `wheel${limit?.low ? " low" : ""}`);
+  used.setAttribute("stroke-dasharray", `${limit?.used ?? 0} 100`);
+  svg.replaceChildren(ring("rail"), ...(limit?.used ? [used] : []));
+  button.title = limit ? t("{0}: {1}% used", limitName(limit), limit.used) : t("Plan limits");
+  button.setAttribute("aria-label", t("Plan limits. {0}", button.title));
+  button.replaceChildren(svg);
+}
+export const limitRows = (limits, now) => limits.map(l => {
+  const fill = el("i"), box = el("div", l.low ? "limit low" : "limit", el("div", "row", el("span", "", limitName(l)), el("b", "", t("{0}%", l.used))), el("div", "tank", fill), l.resets && el("p", "soft", t("Resets {0}", when(l.resets, now))));
+  fill.style.width = `${l.used}%`;
+  box.title = t("{0}% left", 100 - l.used);
+  return box;
+});

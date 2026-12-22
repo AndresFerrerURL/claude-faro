@@ -56,9 +56,27 @@ Para quitarlo: apaga *Responder desde Faro* y *Abrir al iniciar sesión* en Ajus
 - **Límite del plan y consumo**: cuánto llevas gastado de las 5 horas y de la semana, y en qué proyecto.
 - **Cronología** de cuándo trabajó, esperó y terminó cada sesión.
 - **Responder desde Faro** *(apagado de serie)*: aprueba permisos y contesta preguntas con opciones sin cambiar de ventana.
-- **En el móvil** *(apagado de serie)*: una página de solo lectura en tu propia red.
 
 Oculta las secciones que no te interesen; con clic derecho en el icono de Panel las recuperas.
+
+### En el móvil, por casa
+
+![Tres móviles: lo que te necesita, el mapa de Status en vertical y la cronología con el límite del plan](docs/phone.es.png)
+
+Deja el ordenador trabajando y échale un ojo desde el sofá. Faro puede servir una segunda página, solo para mirar, a los móviles de tu propia wifi. No hay que instalar ninguna app y nada pasa por internet.
+
+![Tu ordenador, tu wifi y tu móvil, todo dentro de casa. Faro no envía nada a internet](docs/home.es.svg)
+
+1. En el ordenador, abre Faro y enciende **Ajustes › Ver desde el móvil**.
+2. Con el móvil en la **misma wifi**, escanea el código QR con la cámara.
+3. Si quieres, añade la página a la pantalla de inicio y se abrirá como una app.
+
+Tiene el Panel, Status y la cronología, con los mismos colores que en el ordenador. Cuando una sesión te necesita, **Responder en Claude** la abre en la app de Claude del móvil, siempre que esa sesión esté conectada a [Remote Control](https://code.claude.com/docs/en/remote-control).
+
+- **Es de solo lectura.** Desde esa página no se puede aprobar, contestar ni cambiar nada.
+- **Va sin cifrar**, así que nunca enseña comandos, rutas ni lo que has pedido. Sí se ven los títulos, las preguntas y qué hace cada sesión. Úsala en casa, no en redes compartidas. Si el ordenador cambia de red, se apaga sola.
+- **Si no se abre**, elige *No abre: usar la dirección IP* debajo del código. Las redes de invitados suelen impedir que los aparatos se vean, y el cortafuegos puede pedirte que dejes a Node recibir conexiones.
+- De momento el ordenador tiene que ser un Mac. El móvil puede ser cualquiera.
 
 Un color por estado: 🔵 trabajando, 🟣 pensando, 🟠 te espera, 🟢 listo, ⚪ un subagente que lleva un rato sin moverse.
 

@@ -51,7 +51,7 @@ SESSIONS.forEach((s, i) => {
   for (let k = 0; born + k * 40_000 < start - (s.status === "busy" ? 0 : 5 * MINUTE); k++) if (Math.sin(k * 2.7 + i) > -0.35) append(file, uses(...DOING[(k * 3 + i) % DOING.length], born + 2000 + k * 40_000, more));
   if (s.ask) append(file, uses(WRAP, { recap: "The exercises are solved", ask: s.ask }, start - 6 * MINUTE, more), ends("Done", start - 6 * MINUTE, more));
   if (s.end) append(file, uses(WRAP, { recap: s.end }, start - 4 * MINUTE, more), ends("Done", start - 4 * MINUTE, more));
-  fs.writeFileSync(`${paths.claude}/sessions/${i}.json`, JSON.stringify({ pid: process.pid, sessionId: cli, hostSessionId: `local_demo${i}`, name: s.title, cwd: path.join(os.homedir(), "Documents", s.folder), status: s.status, startedAt: born - 60 * MINUTE, statusUpdatedAt: s.status === "idle" ? start - 5 * MINUTE : born }));
+  fs.writeFileSync(`${paths.claude}/sessions/${i}.json`, JSON.stringify({ pid: process.pid, sessionId: cli, hostSessionId: `local_demo${i}`, bridgeSessionId: `session_demo${i}`, name: s.title, cwd: path.join(os.homedir(), "Documents", s.folder), status: s.status, startedAt: born - 60 * MINUTE, statusUpdatedAt: s.status === "idle" ? start - 5 * MINUTE : born }));
   if (s.status === "busy") busy.push([file, more]);
   const launch = (agent, parent, n) => {
     const me = `${i}${n}${parent ?? ""}`, base = `${folder}/${cli}/subagents/agent-${me}`, own = { isSidechain: true, model: n % 2 ? "claude-haiku-5-5" : s.model };
@@ -67,11 +67,13 @@ fs.mkdirSync(paths.desktop, { recursive: true });
 
 const plan = { data: { state: "ok", at: start, limits: [
   { kind: "session", only: null, used: 34, resets: start + 131 * MINUTE, low: false }, { kind: "weekly_all", only: null, used: 58, resets: start + 3.2 * 1440 * MINUTE, low: false }] }, refresh: async () => false };
-const central = await new Central({ paths, script: "demo", port: Number(value("port", 47700)), plan, open: () => {}, show: async () => true, notice: () => {}, place: async () => null, autostart: { supported: false } }).start();
+const central = await new Central({ paths, script: "demo", port: Number(value("port", 47700)), plan, open: () => {}, show: async () => true, notice: () => {}, place: async () => flag("phone") ? { address: "127.0.0.1", network: "demo" } : null, autostart: { supported: false } }).start();
 if (!flag("setup")) central.config.data.ready = true;
 if (value("lang")) await central.act({ type: "language", lang: value("lang") });
+if (flag("phone")) { central.config.data.mobile.ip = true; await central.act({ type: "mobile", on: true }); }
 let turn = 0;
 const timer = setInterval(() => { const [file, more] = busy[(turn * 5 + 2) % busy.length]; append(file, uses(...DOING[turn++ % DOING.length], Date.now(), more)); }, 900);
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { clearInterval(timer); central.stop(); fs.rmSync(root, { recursive: true, force: true }); process.exit(0); });
+if (flag("phone")) console.log(`Phone page at http://127.0.0.1:${central.phoneAt}/${central.config.data.mobile.key}/`);
 console.log(`Demo running at ${central.url}\nPress Ctrl+C to stop it.`);
 if (!flag("no-open")) openURL(central.url);

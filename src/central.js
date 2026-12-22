@@ -28,6 +28,7 @@ export class Central {
   #cards = [];
   #phone = null;
   #place = null;
+  #phoneSeen = 0;
   #checking = null;
 
   constructor({ paths, script, port = PORT, phonePort = port + 1, place = currentPlace, open = openURL, show = openFile, notice = systemNotice, autostart = new Autostart(script), plan = new Plan(paths) }) {
@@ -66,7 +67,7 @@ export class Central {
     this.server.closeAllConnections();
   }
   /** Only while someone is looking. */
-  async #askPlan() { if (this.#clients.size && await this.plan.refresh()) this.#push(); }
+  async #askPlan() { if ((this.#clients.size || Date.now() - this.#phoneSeen < 30_000) && await this.plan.refresh()) this.#push(); }
   get url() { return `http://127.0.0.1:${this.port}/#${this.config.data.key}`; }
 
   // What you see
@@ -141,7 +142,7 @@ export class Central {
     if (!mobile.networks.includes(place.network)) return this.#closePhone({ state: "newNetwork" });
     if (this.#phone && this.#place?.address === place.address && this.#place.key === mobile.key) return;
     this.#closePhone();
-    const server = phoneServer(mobile.key, () => phoneSnapshot(this.columns));
+    const server = phoneServer(mobile.key, () => { this.#phoneSeen = Date.now(); return phoneSnapshot(this.columns, this.plan.data); });
     try {
       await new Promise((resolve, reject) => server.once("error", reject).listen(this.phonePort, place.address, resolve));
     } catch (e) {

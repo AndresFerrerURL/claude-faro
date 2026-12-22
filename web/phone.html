@@ -16,13 +16,19 @@
 </head>
 <body>
   <header>
-    <h1 id="count">Faro</h1>
-    <p id="need" role="status" data-t>Connecting to your computer…</p>
+    <img id="mark" src="icon.svg" alt="" width="36" height="36">
+    <div>
+      <h1 id="count" role="status">Faro</h1>
+      <p id="need" data-t>Connecting to your computer…</p>
+    </div>
+    <button id="plan" aria-expanded="false" aria-controls="limits"></button>
   </header>
+  <section id="limits" hidden></section>
   <main id="main"></main>
   <nav aria-label="View" data-a>
-    <button id="projects" aria-pressed="true" data-t>Projects</button>
-    <button id="timeline" aria-pressed="false" data-t>Timeline</button>
+    <button data-view="panel"><span data-t>Panel</span></button>
+    <button data-view="status"><span data-t>Status</span></button>
+    <button data-view="timeline"><span data-t>Timeline</span></button>
   </nav>
   <script type="module" src="phone.js"></script>
 </body>

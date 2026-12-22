@@ -19,6 +19,7 @@ The demo lives in a temporary folder and never touches your sessions or settings
 |---|---|
 | `npm run demo -- --lang=es` | Starts in that language |
 | `npm run demo -- --setup` | Shows the first-time setup |
+| `npm run demo -- --phone` | Also serves the phone page, on this computer |
 | `npm run demo -- --port=5000` | Uses another port |
 
 To run your copy with your real sessions, without touching the settings of an installed Faro:
@@ -43,6 +44,7 @@ A small program, the *central*, reads Claude's files every two seconds and serve
 | `src/plan.js` | Plan limits, asked to the `claude` command |
 | `src/system.js` | Whatever depends on the operating system |
 | `web/central.js`, `web/status.js` | The full page, and the map with the cables |
+| `web/common.js`, `web/base.css` | What the full page and the phone page share |
 | `web/i18n.js`, `web/es.js` | Languages |
 
 ## Add a language
