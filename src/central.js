@@ -2,6 +2,7 @@ import fs from "node:fs";
 import http from "node:http";
 import { LANGS, setLang, t } from "../web/i18n.js";
 import { Config, newKey, sameKey } from "./config.js";
+import { validPrefs } from "./prefs.js";
 import { ProjectBook } from "./projects.js";
 import { Reader } from "./reader.js";
 import { decision } from "./requests.js";
@@ -15,7 +16,7 @@ import { assets, send, stream } from "./web.js";
 const own = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const about = { version: own.version, repo: own.homepage.replace(/#.*$/, ""), license: own.license };
 export const PORT = Number(process.env.FARO_PORT) || 47625;
-const pages = { "/": "central.html", "/central.css": "central.css", "/central.js": "central.js", "/base.css": "base.css", "/common.js": "common.js", "/i18n.js": "i18n.js", "/es.js": "es.js", "/status.js": "status.js", "/sound.js": "sound.js",
+const pages = { "/": "central.html", "/central.css": "central.css", "/central.js": "central.js", "/base.css": "base.css", "/common.js": "common.js", "/i18n.js": "i18n.js", "/es.js": "es.js", "/status.js": "status.js", "/sound.js": "sound.js", "/memory.js": "memory.js",
   "/manifest.json": "central.webmanifest", "/icon.svg": "icon.svg", "/icon-need.svg": "icon-need.svg", "/icon.png": "icon.png" };
 class Refused extends Error {}
 const label = { permission: "Asks for permission", question: "Stopped with a question", followUp: "Waiting for your answer" };
@@ -92,7 +93,8 @@ export class Central {
     const minute = Math.floor(Date.now() / 60_000), fresh = text + minute;
     if (!only && fresh === this.#last) return;
     if (!only) this.#last = fresh;
-    const line = `{"type":"board","now":${Date.now()},"board":${text}}\n`;
+    // How you left the page only travels when it opens: each window goes its own way from there.
+    const line = `{"type":"board","now":${Date.now()},${only ? `"prefs":${JSON.stringify(this.config.data.prefs)},` : ""}"board":${text}}\n`;
     for (const c of only ? [only] : this.#clients) c.res.write(line);
   }
 
@@ -200,6 +202,8 @@ export class Central {
         if (!await this.show(file)) refuse(t("Could not open it"));
         break;
       }
+      // Nothing on the board changes, so there is nothing to read or send again.
+      case "prefs": Object.assign(data.prefs, validPrefs(a.prefs)); return this.config.save();
       case "language":
         if (!Object.hasOwn(LANGS, a.lang)) refuse(t("Unknown action"));
         data.lang = a.lang;

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import http from "node:http";
 import test from "node:test";
 import { Central } from "../src/central.js";
+import { Config } from "../src/config.js";
 import { setLang } from "../web/i18n.js";
 import { sandbox } from "./helpers.js";
 
@@ -52,7 +53,7 @@ test("another site cannot get in, not even with the key", async t => {
 });
 test("only the site's own files are served", async t => {
   const { ask } = await central(t);
-  for (const path of ["/", "/central.js", "/central.css", "/base.css", "/common.js", "/manifest.json", "/icon.svg", "/icon.png"]) assert.equal((await ask(path)).status, 200, path);
+  for (const path of ["/", "/central.js", "/central.css", "/base.css", "/common.js", "/memory.js", "/manifest.json", "/icon.svg", "/icon.png"]) assert.equal((await ask(path)).status, 200, path);
   for (const path of ["/../package.json", "/%2e%2e/package.json", "/src/central.js", "/phone.html", "/constructor", "/__proto__", "/config.json", "//evil.com/"]) assert.equal((await ask(path)).status, 404, path);
 });
 test("allowing, denying and answering reach the bridge", async t => {
@@ -174,4 +175,17 @@ test("only opens files that are on the list, and only by name", async t => {
   assert.equal((await act({ type: "file", owner: "local_1", name: "cart.js" })).status, 200);
   assert.deepEqual(shown, [`${root}/cart.js`]);
   assert.ok(!JSON.stringify(c.columns).includes(root), "the page never gets the path");
+});
+test("how you leave the page is kept, and nothing that does not belong there", async t => {
+  const { c, ask, act, key, paths } = await central(t), first = async () => JSON.parse((await ask("/api/stream", { headers: key })).text.split("\n")[0]);
+  const good = { view: "status", chat: ["local_1", "a1"], hours: 12, hidden: ["usage"], folded: true, unfolded: ["local_1"], sounds: false, places: [["local_1", [12.5, -40]]] };
+  assert.deepEqual((await first()).prefs, {});
+  assert.equal((await act({ type: "prefs", prefs: good })).status, 200);
+  assert.deepEqual((await first()).prefs, good);
+  assert.deepEqual(new Config(paths.config).data.prefs, good);
+  const bad = { view: "about", chat: [], hours: 5, hidden: "usage", folded: "yes", unfolded: [3], sounds: null, places: [["local_1", [1]]], key: "x", __proto__x: 1, constructor: 1 };
+  for (const prefs of [bad, null, undefined, "x", [1]]) assert.equal((await act({ type: "prefs", prefs })).status, 200);
+  assert.deepEqual(c.config.data.prefs, good);
+  await act({ type: "prefs", prefs: { chat: null, hidden: [] } });
+  assert.deepEqual((await first()).prefs, { ...good, chat: null, hidden: [] });
 });

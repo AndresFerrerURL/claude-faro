@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- Faro opens the way you left it: the page, the open chat, hidden sections, the folded sidebar, the timeline range, expanded file lists, sounds and the boxes you moved in Status. It is kept on your computer, so it is the same in any browser.
+- Fixed: hidden sections could come back after reloading.
+
 ## 1.2.0
 
 - The phone page has been redesigned to match the big one: colours by state, live icons, running subagents, plan limits and its own Status map.

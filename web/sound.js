@@ -1,3 +1,5 @@
+import { recall, remember } from "./memory.js";
+
 // Click sounds: wood and bell, very quiet. Made on the spot, with no files.
 // Each note: [when it starts, frequency, how long it lasts, volume], in seconds and hertz.
 const sounds = {
@@ -40,8 +42,8 @@ export function schedule(audio, name, at = audio.currentTime, tune = 1) {
 
 let audio = null;
 export const sound = {
-  on: localStorage.getItem("sounds") !== "no",
-  set(on) { this.on = on; localStorage.setItem("sounds", on ? "yes" : "no"); },
+  get on() { return recall("sounds", true); },
+  set(on) { remember("sounds", on); },
   play(name) {
     if (!this.on) return;
     try {

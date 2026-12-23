@@ -61,7 +61,7 @@ To remove it: turn off *Answer from Faro* and *Start at login* in Settings, then
 - **Edited files**, grouped by conversation. Click one to open it in VS Code.
 - **Plan limits and usage**: how much of your 5-hour and weekly limits is gone, and which project spent it.
 
-Hide the sections you don't care about. Right-click the Panel icon to bring them back.
+Hide the sections you don't care about. Right-click the Panel icon to bring them back. Faro remembers how you left everything.
 
 ### One colour per state
 

@@ -9,7 +9,7 @@ export default {
   "5 hours": "5 horas",
   "a file": "un archivo",
   "a page": "una web",
-  "A soft tap when you click. Remembered in this browser.": "Un toque suave al pulsar. Se recuerda en este navegador.",
+  "A soft tap when you click.": "Un toque suave al pulsar.",
   "a task": "una tarea",
   "About Faro": "Sobre Faro",
   "action": "acción",

@@ -1,4 +1,5 @@
 import { t } from "./i18n.js";
+import { recall, remember } from "./memory.js";
 import { age, ago, bar, el, icon, live, named, pulse, wants } from "./common.js";
 
 // Status: the lighthouse in the centre, a cable to each session and another from each session to its subagents.
@@ -11,7 +12,6 @@ const POINTS = 14, LAMP = 25, EDGE = 24, HUB = 104;
 // Outside the map: when you leave and come back, every box is where it was.
 const sides = new Map();
 let moved = new Map();
-try { moved = new Map(JSON.parse(localStorage.getItem("places"))); } catch {}
 
 function lighthouse() {
   const svg = make("svg", { viewBox: "156 74 200 384", class: "tower", "aria-hidden": "true" });
@@ -21,6 +21,7 @@ function lighthouse() {
 }
 
 export function statusMap({ select, chat, amount, keep, changed, dropped }) {
+  moved = new Map(recall("places", []));
   const beamFill = make("linearGradient", { id: "beam", gradientUnits: "userSpaceOnUse" }), beamShape = make("polygon", { class: "beam", fill: "url(#beam)" });
   beamFill.append(make("stop", { offset: 0, class: "near" }), make("stop", { offset: 1, class: "far" }));
   const defs = make("defs"), cables = make("g"), wires = make("svg", { class: "wires", "aria-hidden": "true" });
@@ -354,7 +355,7 @@ export function statusMap({ select, chat, amount, keep, changed, dropped }) {
         n.box.addEventListener("click", stop, { capture: true, once: true });
         setTimeout(() => n.box.removeEventListener("click", stop, { capture: true }), 50);
         dropped();
-        localStorage.setItem("places", JSON.stringify([...moved]));
+        remember("places", [...moved]);
       }
       drag = null;
     };
@@ -382,7 +383,7 @@ export function statusMap({ select, chat, amount, keep, changed, dropped }) {
 
   return {
     root, update, sideOf: id => nodes.get(id)?.side ?? 1,
-    tidy() { moved.clear(); localStorage.removeItem("places"); layout(); },
+    tidy() { moved.clear(); remember("places", []); layout(); },
     show(id) { nodes.get(id)?.box.scrollIntoView({ block: "nearest" }); }
   };
 }

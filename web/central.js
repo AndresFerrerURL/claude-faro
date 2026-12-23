@@ -1,5 +1,6 @@
 import { LANGS, getLang, setLang, t, translatePage } from "./i18n.js";
 import { $, age, ago, amount, bar, clock as time, count, drawWheel, el, icon, lane, legend, limitRows, live, pulse, status, steps, tick, tightest, wants } from "./common.js";
+import { flush, recall, remember, restore } from "./memory.js";
 import { sound, voice } from "./sound.js";
 import { statusMap } from "./status.js";
 
@@ -10,18 +11,23 @@ if (location.hash.length > 30) {
 }
 const key = localStorage.getItem("faro"), query = new URLSearchParams(location.search), alone = query.get("session");
 const PARTS = { needs: "Needs attention", done: "Finished, not seen", plan: "Plan limits", usage: "Usage", wall: "Live", files: "Edited files" };
-// Names from before 1.0, so nobody loses what they had set up.
-for (const [old, name] of Object.entries({ vista: "view", horas: "hours", ocultos: "hidden", sonidos: "sounds", sitios: "places" })) {
-  const value = localStorage.getItem(old);
-  if (value !== null && localStorage.getItem(name) === null) localStorage.setItem(name, value);
-  localStorage.removeItem(old);
-}
 const VIEWS = ["panel", "status", "timeline", "parked", "settings", "about"];
-const saved = (name, other) => { try { return JSON.parse(localStorage.getItem(name)) ?? other; } catch { return other; } };
-const save = (name, value) => localStorage.setItem(name, JSON.stringify(value));
-let board = null, now = 0, hours = saved("hours", 3), selected = alone, agent = null, map = null, pip = null, composing = false;
-let view = alone ? "session" : VIEWS.find(v => v === (query.get("view") ?? saved("view", "panel"))) ?? "panel";
-let hidden = new Set(saved("hidden", []));
+let board = null, now = 0, hours = 3, selected = alone, agent = null, map = null, pip = null, composing = false;
+let view = alone ? "session" : VIEWS.find(v => v === query.get("view")) ?? "panel";
+let hidden = new Set(), unfolded = new Set();
+/** A window opened for one thing stays on it and does not change where the main one was. */
+const main = !alone && !query.has("view");
+/** Leaves everything as it was the last time. */
+function resume() {
+  hours = recall("hours", 3);
+  hidden = new Set(recall("hidden", []));
+  unfolded = new Set(recall("unfolded", []));
+  fold(recall("folded", false));
+  if (!main) return;
+  view = VIEWS.find(v => v === recall("view", "panel")) ?? "panel";
+  [selected = null, agent = null] = view === "status" ? recall("chat", null) ?? [] : [];
+}
+const sendPrefs = prefs => fetch("/api/act", { method: "POST", keepalive: true, headers: { "content-type": "application/json", "x-faro-key": key }, body: JSON.stringify({ type: "prefs", prefs }) }).then(r => r.ok, () => false);
 const answered = new Set(), drafts = new Map(), badge = el("span", "badge");
 
 // Talking to the central
@@ -87,12 +93,14 @@ function receive(message) {
   now = message.now;
   const first = !board;
   board = message.board;
+  if (first) { restore(message.prefs, sendPrefs); resume(); } else flush();
   if (first && !board.settings.ready && !alone) view = "settings";
   const { lang } = board.settings;
   // The first time, the browser knows better than the server which language you use.
   if (first && !lang) act("language", { lang: getLang() });
-  else if (lang && lang !== getLang()) { setLang(lang); translatePage(); fold(saved("folded", false)); mounted = ""; }
+  else if (lang && lang !== getLang()) { setLang(lang); translatePage(); fold(recall("folded", false)); mounted = ""; }
   draw();
+  if (first && view === "status" && selected) map.show(agent ? `${selected}/${agent}` : selected);
 }
 
 // Parts
@@ -127,12 +135,11 @@ function openable(name, owner) {
 /** What has just changed lights up for a few seconds. */
 const fresh = (at, li) => { if (now - at < 12_000) { li.className = "fresh"; li.dataset.at = at; li.style.setProperty("--clock", `${at - now}ms`); } return li; };
 /** Those of one conversation: the latest, and the rest if you ask. */
-const unfolded = new Set();
 function filesOf(s) {
   const all = unfolded.has(s.id), rest = s.files.length - 5, name = el("h3", "cut", s.title), more = el("button", "more", all ? t("Show less") : t("Show {0} more", rest));
   name.title = s.title;
   more.dataset.key = `mas ${s.id}`;
-  more.onclick = () => { if (all) unfolded.delete(s.id); else unfolded.add(s.id); draw(); };
+  more.onclick = () => { if (all) unfolded.delete(s.id); else unfolded.add(s.id); remember("unfolded", [...unfolded].filter(find)); draw(); };
   const box = el("section", "files", name, edits(all ? s.files : s.files.slice(0, 5), s.id), rest > 0 && more);
   box.dataset.chat = s.id;
   return box;
@@ -198,6 +205,9 @@ function go(next, id = selected, sub = null) {
     selected = id;
     agent = sub;
     draw();
+    if (!main || view === "about") return;
+    remember("view", view);
+    remember("chat", view === "status" && selected ? [selected, agent].filter(Boolean) : null);
   };
   const name = on => { const n = document.querySelector(`[data-pane="${CSS.escape(id ?? "")}"]`); if (n) n.style.viewTransitionName = on ? "pane" : ""; };
   if (!document.startViewTransition || !id || view === next || !(next === "status" || view === "status") || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
@@ -211,7 +221,7 @@ const focusOn = (id, sub) => { go("status", id, sub); map?.show(sub ? `${id}/${s
 const shown = name => !hidden.has(name);
 function show(name, on) {
   if (on) hidden.delete(name); else hidden.add(name);
-  save("ocultos", [...hidden]);
+  remember("hidden", [...hidden]);
   draw();
 }
 const closer = name => closes(tool("close", t("Hide “{0}”", t(PARTS[name])), () => { show(name, false); toast(t("Hidden. To bring it back, right-click the Panel icon.")); }));
@@ -354,7 +364,7 @@ function usage() {
   el("dl", "facts", projects.slice(0, 5).flatMap(([name, n]) => [el("dt", "cut", name), el("dd", "", amount(n))])));
 }
 
-/** Which sections the Panel shows. It stays open while you choose, and this browser remembers. */
+/** Which sections the Panel shows. It stays open while you choose, and Faro remembers. */
 function choose(x, y, from) {
   const box = el("div", "menu"), build = key => {
     const row = (name, text, role, action, on) => {
@@ -367,7 +377,7 @@ function choose(x, y, from) {
     };
     const rows = Object.entries(PARTS).map(([name, title]) => row(name, t(title), "menuitemcheckbox", () => show(name, !shown(name)), shown(name)));
     box.replaceChildren(...[from && row("from", t("Hide “{0}”", t(PARTS[from])), "menuitem", () => { show(from, false); box.hidePopover(); }), el("b", "", t("Show in the Panel")), ...rows,
-      Object.keys(PARTS).some(name => !shown(name)) && row("all", t("Show all"), "menuitem", () => { hidden.clear(); save("ocultos", []); draw(); })].filter(Boolean));
+      Object.keys(PARTS).some(name => !shown(name)) && row("all", t("Show all"), "menuitem", () => { hidden.clear(); remember("hidden", []); draw(); })].filter(Boolean));
     if (key) (box.querySelector(`[data-key="${key}"]`) ?? box.querySelector("button")).focus({ focusVisible: false });
   };
   build();
@@ -559,7 +569,7 @@ function timeline() {
     const b = el("button", "", `${h} h`);
     b.setAttribute("aria-pressed", h === hours);
     b.dataset.key = `h${h}`;
-    b.onclick = () => { hours = h; save("hours", h); draw(); };
+    b.onclick = () => { hours = h; remember("hours", h); draw(); };
     return b;
   }));
   return el("div", "history", el("div", "tools", range, legend(), !query.has("view") && tool("detach", t("Open the timeline in its own window"), () => popup("view=timeline", 980, 460))),
@@ -719,7 +729,7 @@ function settings() {
   return el("div", "sheet", el("h2", "", s.ready ? t("Settings") : t("Set up Faro")), !s.ready && el("p", "", t("Everything here is optional, and you can change it later in Settings.")),
     setting(t("Language"), t("The language of Faro. What Claude writes stays as it is."), languages()),
     setting(t("Notifications"), notify === "denied" ? t("They are blocked for this page. Change that in the browser permissions, to the left of the address.") : t("Tells you when a session needs you. If no Faro window is open, the system shows the notification."), alerts),
-    setting(t("Sounds"), t("A soft tap when you click. Remembered in this browser."), soundSwitch()),
+    setting(t("Sounds"), t("A soft tap when you click."), soundSwitch()),
     s.autostart !== null && setting(t("Start at login"), t("Faro starts with your computer, without opening any window."), toggle(t("Start at login"), s.autostart, "autostart")),
     setting(t("Answer from Faro"), t("Permissions and multiple-choice questions, without going to Claude. Adds a block to your Claude Code settings; turning it off removes it."), toggle(t("Answer from Faro"), s.bridge, "bridge"),
       el("details", "", el("summary", "", t("See the block that goes in {0}", s.file)), el("pre", "", s.preview))),
@@ -750,11 +760,8 @@ function phone(m) {
 
 for (const b of document.querySelectorAll("[data-icon]")) b.prepend(icon(b.dataset.icon));
 document.querySelector("[data-view=panel]").append(badge);
-$("fold").onclick = () => { const on = !document.body.classList.contains("folded"); save("folded", on); fold(on); };
-for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => { if (!board) return;
-  if (!query.has("view") && b.dataset.view !== "about") save("view", b.dataset.view);
-  go(b.dataset.view, null);
-};
+$("fold").onclick = () => { const on = !document.body.classList.contains("folded"); remember("folded", on); fold(on); };
+for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => { if (board) go(b.dataset.view, null); };
 // At the end of the click's path: if something stopped it, like dropping a box, there is no sound.
 addEventListener("click", e => { const name = voice(e.target); if (name) sound.play(name); });
 addEventListener("compositionstart", () => { composing = true; });
@@ -764,6 +771,6 @@ addEventListener("keydown", e => {
   if (e.key === "Escape" && view === "status" && board && !finder.open && !document.fullscreenElement && !e.target.matches?.("input, select")) selected ? go("status", null) : go("panel");
 });
 translatePage();
-fold(saved("folded", false));
+fold(recall("folded", false));
 tick();
 if (key) listen(); else locked();

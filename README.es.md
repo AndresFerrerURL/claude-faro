@@ -57,7 +57,7 @@ Para quitarlo: apaga *Responder desde Faro* y *Abrir al iniciar sesión* en Ajus
 - **Cronología** de cuándo trabajó, esperó y terminó cada sesión.
 - **Responder desde Faro** *(apagado de serie)*: aprueba permisos y contesta preguntas con opciones sin cambiar de ventana.
 
-Oculta las secciones que no te interesen; con clic derecho en el icono de Panel las recuperas.
+Oculta las secciones que no te interesen; con clic derecho en el icono de Panel las recuperas. Faro recuerda cómo lo dejaste todo.
 
 ### En el móvil, por casa
 

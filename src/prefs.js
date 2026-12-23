@@ -1,0 +1,17 @@
+const text = v => typeof v === "string" && v.length > 0 && v.length <= 200;
+const list = (v, max, each) => Array.isArray(v) && v.length <= max && v.every(each);
+const pixels = v => Number.isFinite(v) && Math.abs(v) < 100_000;
+
+/** What the page may ask to remember, and what each thing looks like. */
+const PREFS = {
+  view: v => ["panel", "status", "timeline", "parked", "settings"].includes(v),
+  chat: v => v === null || (list(v, 2, text) && v.length > 0),
+  hours: v => [3, 12, 24].includes(v),
+  hidden: v => list(v, 20, text),
+  folded: v => typeof v === "boolean",
+  unfolded: v => list(v, 500, text),
+  sounds: v => typeof v === "boolean",
+  places: v => list(v, 1000, p => list(p, 2, () => true) && text(p[0]) && list(p[1], 2, pixels) && p[1].length === 2)
+};
+/** Only what is known and well formed: the rest is left out. */
+export const validPrefs = prefs => Object.fromEntries(Object.entries(prefs ?? {}).filter(([name, value]) => Object.hasOwn(PREFS, name) && PREFS[name](value)));
