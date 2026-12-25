@@ -17,7 +17,7 @@ export class Config {
     if (fs.existsSync(file)) {
       try { saved = JSON.parse(fs.readFileSync(file, "utf8")); } catch { throw new Error(t("{0} could not be read. Fix it, or delete it to start over.", file)); }
     }
-    this.data = { key: newKey(), lang: null, ready: false, projects: {}, hidden: {}, parked: {}, removed: {}, decisions: {}, settled: {}, solo: {}, news: null, prefs: {}, ...saved, mobile: { on: false, key: newKey(), networks: [], ip: false, ...saved.mobile } };
+    this.data = { key: newKey(), lang: null, ready: false, projects: {}, hidden: {}, parked: {}, removed: {}, decisions: {}, settled: {}, replied: {}, solo: {}, todo: [], news: null, prefs: {}, ...saved, mobile: { on: false, key: newKey(), networks: [], ip: false, ...saved.mobile } };
     this.save();
   }
   save() {

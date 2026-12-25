@@ -46,6 +46,36 @@ const crew = flag("crew") || flag("many"), SESSIONS = crew ? [...CREW, ...(flag(
 ];
 
 let id = 0;
+/** A year behind you, so that Stats has something to tell: each project with its own habits. */
+const PAST = [
+  { folder: "shop", from: 330, to: 0, days: 0.5, at: 17, long: 95, each: 11, kinds: "RRLWWA", file: ["cart.ts", "prices.ts", "shop.css"], lines: 34 },
+  { folder: "app", from: 210, to: 6, days: 0.42, at: 22, long: 120, each: 19, kinds: "RRWLLT", file: ["SignIn.swift", "Home.swift", "schema.sql"], lines: 52 },
+  { folder: "school", from: 290, to: 1, days: 0.3, at: 10, long: 50, each: 4, kinds: "LLWWN", file: ["report.tex", "graphs.py"], lines: 22 },
+  { folder: "videos", from: 120, to: 3, days: 0.25, at: 19, long: 60, each: 8, kinds: "AANRW", file: ["scene.js", "titles.html"], lines: 18 },
+  { folder: "website", from: 355, to: 150, days: 0.33, at: 12, long: 70, each: 6, kinds: "WWLNR", file: ["index.html", "style.css", "main.js"], lines: 40 },
+  { folder: "recipes", from: 80, to: 12, days: 0.2, at: 20, long: 25, each: 3, kinds: "NLW", file: ["bread.md"], lines: 9 }
+];
+function past(folder) {
+  let seed = 7;
+  const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647, tools = { R: ["Bash", { command: "npm test" }], L: ["Read", {}], W: ["Edit", {}], N: ["WebSearch", {}], A: ["mcp__videos__render", {}], T: ["Agent", {}] };
+  PAST.forEach((p, n) => {
+    for (let back = p.from; back >= Math.max(1, p.to); back--) {
+      const day = new Date(start - back * 1440 * MINUTE), free = [0, 6].includes(day.getDay()), rows = [], cwd = path.join(os.homedir(), "Documents", p.folder), model = back > 190 ? "claude-sonnet-5" : back > 60 ? "claude-opus-5" : n % 2 ? "claude-sonnet-5-6" : "claude-opus-5-6";
+      if (chance() > p.days * (free ? 0.55 : 1.25) * (0.6 + 0.6 * Math.abs(Math.sin(back / 23 + n)))) continue;
+      let now = day.setHours(p.at + Math.floor(chance() * 5 - 2), chance() * 60, 0, 0), end = now + p.long * (0.4 + chance() * 1.3) * MINUTE;
+      while (now < end) {
+        rows.push(asks("Carry on with the next part, and tell me when you have finished it", now, { cwd, uuid: `p${++id}` }));
+        for (const stop = now + p.each * (0.4 + chance() * 1.3) * MINUTE; now < stop; now += 40_000 + chance() * 80_000) {
+          const kind = p.kinds[Math.floor(chance() * p.kinds.length)], [name, input] = tools[kind], more = Math.ceil(chance() * p.lines);
+          rows.push(uses(name, input, now + 1000, { model, cwd, uuid: `p${++id}` }), { type: "user", uuid: `p${++id}`, timestamp: at(now + 9000), cwd, message: { content: [{ type: "tool_result", tool_use_id: `t${id}`, is_error: chance() < 0.02 + n * 0.008 }] },
+            ...(kind === "W" && { toolUseResult: { filePath: path.join(cwd, p.file[Math.floor(chance() * p.file.length)]), structuredPatch: [{ lines: [...Array(more).fill("+"), ...Array(Math.floor(more * 0.3)).fill("-")] }] } }) });
+        }
+        now += (1 + chance() * 6) * MINUTE;
+      }
+      append(`${folder}/past${n}-${Math.floor(back / 5)}.jsonl`, ...rows);
+    }
+  });
+}
 const append = (file, ...rows) => fs.appendFileSync(file, rows.map(r => JSON.stringify(r) + "\n").join(""));
 const at = ms => new Date(ms).toISOString();
 const asks = (text, ms, more) => ({ type: "user", timestamp: at(ms), origin: { kind: "human" }, message: { content: text }, ...more });
@@ -55,7 +85,7 @@ const PLAN = "mcp__ccd_turn__update_plan", WRAP = "mcp__ccd_turn__wrap_up", STEP
 
 const busy = [];
 SESSIONS.forEach((s, i) => {
-  const cli = `demo${i}`, folder = `${paths.claude}/projects/demo`, file = `${folder}/${cli}.jsonl`, born = start - (34 - i % 6 * 5) * MINUTE, more = { model: s.model };
+  const cli = `demo${i}`, folder = `${paths.claude}/projects/demo`, file = `${folder}/${cli}.jsonl`, born = start - (34 - i % 6 * 5) * MINUTE, more = { model: s.model, cwd: path.join(os.homedir(), "Documents", s.folder) };
   fs.mkdirSync(`${folder}/${cli}/subagents`, { recursive: true });
   fs.mkdirSync(`${paths.claude}/sessions`, { recursive: true });
   // Yesterday's work, so the usage chart has something to tell.
@@ -77,6 +107,7 @@ SESSIONS.forEach((s, i) => {
   };
   s.agents?.forEach((a, n) => launch(a, null, n));
 });
+if (!flag("setup")) past(`${paths.claude}/projects/demo`);
 fs.mkdirSync(`${paths.desktop}/a/b`, { recursive: true });
 SESSIONS.forEach((s, i) => { if (crew) fs.writeFileSync(`${paths.desktop}/a/b/local_demo${i}.json`, JSON.stringify({ sessionId: `local_demo${i}`, cliSessionId: `demo${i}`, title: s.title, cwd: path.join(os.homedir(), "Documents", s.folder), lastActivityAt: start - 5 * MINUTE, lastFocusedAt: start - 60 * MINUTE, lastTurnEdgeAt: start - 5 * MINUTE,
   ...(s.by !== undefined && { spawnedFrom: { sessionId: `local_demo${s.by}`, sideSession: true, wakeParent: true, name: s.title.toLowerCase() } }) })); });
@@ -88,6 +119,14 @@ const plan = { data: { state: "ok", at: start, limits: [
 const central = await new Central({ paths, script: "demo", port: Number(value("port", 47700)), plan, open: () => {}, show: async () => true, notice: () => {}, place: async () => flag("phone") ? { address: "127.0.0.1", network: "demo" } : null, autostart: { supported: false } }).start();
 if (!flag("setup")) Object.assign(central.config.data, { ready: true, news: flag("news") ? null : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url))).version });
 if (value("lang")) await central.act({ type: "language", lang: value("lang") });
+// Four to-do lists: one on its own, two sharing a column and one minimized.
+if (!flag("setup")) {
+  const { todo } = central, shop = todo.open({ name: "Shop" }), school = todo.open({ name: "School", beside: shop.id }), home = todo.open({ name: "Home" }), ideas = todo.open({ name: "Ideas" });
+  todo.place(home.id, school.id, "below");
+  todo.fold(ideas.id, true);
+  for (const [list, ...texts] of [[shop, "Gift voucher field at checkout", "Ask for the new logo in vector", "Free delivery from 40 €, or from 50?", "Photos of the blue mug", "Change the domain before March"], [school, "Print the physics report", "Exercises 12 to 18", "Give the calculator back"], [home, "Book the dentist", "Light bulb in the hallway"], [ideas, "Learn to juggle"]])
+    texts.forEach((text, i) => { const item = todo.add(list.id, text); if (i > 2) todo.tick(item.id, true); });
+}
 if (flag("phone")) { central.config.data.mobile.ip = true; await central.act({ type: "mobile", on: true }); }
 let turn = 0;
 const timer = setInterval(() => { const [file, more] = busy[(turn * 5 + 2) % busy.length]; append(file, uses(...DOING[turn++ % DOING.length], Date.now(), more));

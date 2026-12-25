@@ -53,14 +53,15 @@ Para quitarlo: apaga *Responder desde Faro*, *Reunir lo que queda por decidir* y
 ## Qué tiene
 
 - **Te necesitan**: las preguntas y permisos de todas las sesiones, en un solo sitio.
-- **Por decidir**: todo lo que tus agentes han dejado para que lo decidas tú, por proyecto y con lo que bloquea algo arriba. Enciende *Reunir lo que queda por decidir* en Ajustes y te lo irán apuntando *(apagado de serie)*. Añade un bloque de texto a tu `~/.claude/CLAUDE.md`, que lee cada chat nuevo. Lo ves antes de añadirlo, y al apagarlo se quita.
+- **Por decidir**: todo lo que tus agentes han dejado para que lo decidas tú, por chat y con lo que bloquea algo arriba. **Responder** abre una página para contestarlo con calma y te da un texto para pegar en el chat que se entiende solo, aunque pasen días: lleva cada pregunta, lo que recomendaba Claude, cuándo surgió y tu respuesta. Enciende *Reunir lo que queda por decidir* en Ajustes y te lo irán apuntando *(apagado de serie)*. Añade un bloque de texto a tu `~/.claude/CLAUDE.md`, que lee cada chat nuevo. Lo ves antes de añadirlo, y al apagarlo se quita.
 - **En directo**: una tarjeta por sesión con su paso actual, su ritmo en la última media hora y sus subagentes en marcha.
 - **Archivos editados**, agrupados por conversación. Al pulsar uno se abre en VS Code.
 - **Límite del plan y consumo**: cuánto llevas gastado de las 5 horas y de la semana, y en qué proyecto.
-- **Cronología** de cuándo trabajó, esperó y terminó cada sesión.
+- **Estadísticas**: un cuadrado por cada día del año, el faro de tu día con un rayo por hora, y tus proyectos cara a cara: tiempo, mensajes, líneas, lenguajes, cuánto avanza Claude por su cuenta con cada cosa que le pides. Pulsa un día o un proyecto y toda la página pasa a ser solo de él. Claude borra los chats antiguos al cabo de un tiempo; Faro guarda las cifras.
+- **To Do**: tus listas, con el nombre que quieras y sin relación con ningún chat. Comparten la página como los paneles de una terminal: arrastra una lista por su cabecera a cualquier lado de otra, o al centro para intercambiarlas, y las demás le van haciendo sitio. En la barra de abajo están todas. Cerrar una solo la minimiza ahí, salvo que esté vacía; con clic derecho en la barra la borras. Lo hecho se guarda plegado al final de cada lista. Pulsa `N` en cualquier página para apuntar algo, o ábrelas en su propia ventana; en Chrome y Edge se queda por encima de Claude. También hay una versión pequeña para el Panel *(apagada de serie)*: clic derecho en el icono de Panel.
 - **Responder desde Faro** *(apagado de serie)*: aprueba permisos y contesta preguntas con opciones sin cambiar de ventana.
 
-Arrastra las líneas entre secciones para cambiarles el tamaño. Oculta las que no te interesen; con clic derecho en el icono de Panel las recuperas. Faro recuerda cómo lo dejaste todo.
+Arrastra las líneas entre secciones para cambiarles el tamaño, y lo de dentro se adapta al sitio que tiene. Oculta las que no te interesen; con clic derecho en el icono de Panel las recuperas. Faro recuerda cómo lo dejaste todo.
 
 ### Un chat que dirige a otros
 
@@ -78,7 +79,7 @@ Para poner los tuyos, deja archivos en `~/Library/Application Support/Faro/sound
 
 ### En el móvil, por casa
 
-![Tres móviles: lo que te necesita, el mapa de Status en vertical y la cronología con el límite del plan](docs/phone.es.png)
+![Tres móviles: lo que te necesita, el mapa de Status en vertical y tus últimas semanas en Estadísticas](docs/phone.es.png)
 
 Deja el ordenador trabajando y échale un ojo desde el sofá. Faro puede servir una segunda página, solo para mirar, a los móviles de tu propia wifi. No hay que instalar ninguna app y nada pasa por internet.
 
@@ -88,10 +89,10 @@ Deja el ordenador trabajando y échale un ojo desde el sofá. Faro puede servir 
 2. Con el móvil en la **misma wifi**, escanea el código QR con la cámara.
 3. Si quieres, añade la página a la pantalla de inicio y se abrirá como una app.
 
-Tiene el Panel, Status y la cronología, con los mismos colores que en el ordenador. Cuando una sesión te necesita, **Responder en Claude** la abre en la app de Claude del móvil, siempre que esa sesión esté conectada a [Remote Control](https://code.claude.com/docs/en/remote-control).
+Tiene el Panel, con lo que te queda por decidir, Status, con los chats que lanzan a otros y los mensajes entre ellos, y los totales de Estadísticas, todo con los mismos colores que en el ordenador. Toca el altavoz para oír tus sesiones también ahí, con los volúmenes que hayas elegido en el ordenador. Cuando una sesión te necesita, **Responder en Claude** la abre en la app de Claude del móvil, siempre que esa sesión esté conectada a [Remote Control](https://code.claude.com/docs/en/remote-control).
 
-- **Es de solo lectura.** Desde esa página no se puede aprobar, contestar ni cambiar nada.
-- **Va sin cifrar**, así que nunca enseña comandos, rutas ni lo que has pedido. Sí se ven los títulos, las preguntas y qué hace cada sesión. Úsala en casa, no en redes compartidas. Si el ordenador cambia de red, se apaga sola.
+- **Es de solo lectura.** Desde esa página no se puede aprobar, contestar ni cambiar nada. Tus listas de To Do tampoco salen ahí.
+- **Va sin cifrar**, así que nunca enseña comandos, rutas ni lo que has pedido. Sí se ven los títulos, las preguntas, lo que queda por decidir, qué hace cada sesión y cuánto tiempo se ha llevado cada proyecto. Úsala en casa, no en redes compartidas. Si el ordenador cambia de red, se apaga sola.
 - **Si no se abre**, elige *No abre: usar la dirección IP* debajo del código. Las redes de invitados suelen impedir que los aparatos se vean, y el cortafuegos puede pedirte que dejes a Node recibir conexiones.
 - De momento el ordenador tiene que ser un Mac. El móvil puede ser cualquiera.
 

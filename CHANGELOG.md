@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.8.0
+
+- Stats: a new page with everything you have done with Claude, day by day. A square for each day of the year, a lighthouse with a ray for each hour, time by project, your projects side by side, what each one is made of, languages, models and records. Click a day or a project to see only that one. Faro keeps the figures even when Claude deletes the chats.
+- To do: your own lists, with the names you like. They share the page like the panes of a terminal, and you can drag the lines, the things to do and whole lists; the page shows you how it will stay before you let go. Closing one minimizes it to a bar at the bottom, where each list is a small copy of itself. With none open, each one is a boat at sea, and the lighthouse follows your pointer. `N` opens them on any page, and in Chrome and Edge they can stay on top of Claude. A small version can be turned on in the Panel.
+- On the phone, the totals of Stats.
+- Faro asks with its own dialogs instead of the browser's.
+- The Timeline and Parked pages are gone. Old sessions are still in the search (⌘K).
+
+## 1.7.0
+
+- To decide: go to the chat, or answer from Faro, on a page with the questions one after another. What you copy makes sense on its own even if you paste it days later: each question, what Claude recommended, what it held up, when it came up, what you had asked for then and your answer.
+- To decide goes by chat instead of by project.
+
+## 1.6.0
+
+- The sections of the Panel adapt to the height you give them: plan limits, usage, questions and what is left to decide are drawn tighter as they shrink, instead of being cut off.
+- On the phone: what is left to decide, chats that start other chats drawn as a team, the messages between them, and sounds, which are off until you turn them on there. It uses the volumes you have chosen on the computer.
+
 ## 1.5.0
 
 - Chats that start other chats: in Status, the one in charge goes in the middle with its chats around it. While any of them is still going it says how many are left, and it doesn't count as finished. In the Panel they go together.

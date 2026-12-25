@@ -60,7 +60,7 @@ const files = new Map();
 /** The browser lets nothing sound until you touch the page once. */
 function wake() {
   audio ??= new AudioContext({ latencyHint: "interactive" });
-  if (audio.state === "suspended") audio.resume();
+  if (audio.state !== "running") audio.resume();
   gather();
 }
 function gather() {
@@ -70,7 +70,8 @@ function gather() {
     fetchSound(name).then(data => audio.decodeAudioData(data)).then(sample => files.set(name, sample), () => {});
   }
 }
-for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => { try { wake(); } catch {} }, { capture: true });
+// On a phone, only lifting the finger counts as touching.
+for (const type of ["pointerdown", "pointerup", "keydown"]) addEventListener(type, () => { try { wake(); } catch {} }, { capture: true });
 
 /** Plays it through its own file or, if there is none, the one made here. */
 function emit(name, { at = audio.currentTime, tune = 1, pan = 0, volume = 1 } = {}) {
@@ -93,6 +94,8 @@ export const sound = {
   listen(on) { remember("ear", on); },
   get volume() { return recall("volume", 60); },
   turn(volume) { remember("volume", volume); },
+  /** On the phone: the volumes of the computer. */
+  follow({ own, volume, levels }, get) { if (volume !== null) remember("volume", volume); remember("levels", levels); if (String(own) !== String(yours)) this.use(own, get); },
   /** `names`: those you have your own file for. */
   use(names, get) { yours = names; fetchSound = get; gather(); },
   /** How loud each one is, from 0 to 100. In the middle, as it comes. `click` is all of the ones the page makes. */
@@ -130,5 +133,5 @@ export function voice(target) {
   if (on.hasAttribute("aria-checked")) return on.getAttribute("aria-checked") === "true" ? "off" : "on";
   if (on.matches(".talk, .btn.main")) return "good";
   if (on.matches(".closes")) return "close";
-  return on.matches(".pick, .who, .finished, #find, #plan, .track, .open") ? "open" : "tap";
+  return on.matches(".pick, .who, .finished, #find, #plan, .track, .open, .words") ? "open" : "tap";
 }

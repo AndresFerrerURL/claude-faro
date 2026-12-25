@@ -52,6 +52,8 @@ A small program, the *central*, reads Claude's files every two seconds and serve
 | `web/central.js`, `web/status.js` | The full page, and the map with the cables |
 | `web/events.js`, `web/sound.js` | What has happened between one reading and the next, and what it sounds like |
 | `web/sizes.js` | The lines of the Panel you can drag |
+| `web/arrange.js` | Where each to-do list goes when you move it, for the page and for the central |
+| `web/harbour.js` | What To do shows when no list is open |
 | `web/common.js`, `web/base.css` | What the full page and the phone page share |
 | `web/i18n.js`, `web/es.js` | Languages |
 

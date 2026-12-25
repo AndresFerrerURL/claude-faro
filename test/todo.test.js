@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Central } from "../src/central.js";
+import { Config } from "../src/config.js";
+import { Todo } from "../src/todo.js";
+import { arrange, share } from "../web/arrange.js";
+import { sandbox } from "./helpers.js";
+
+const names = todo => todo.columns.map(c => c.lists.map(l => l.name)), texts = list => list.items.map(i => i.text);
+
+test("lists open to the right, change places and leave no empty column", () => {
+  const todo = new Todo(), a = todo.open({ name: "  A " }), b = todo.open({ name: "B", beside: a.id }), c = todo.open({ name: "C" });
+  todo.place(c.id, a.id, "below");
+  todo.open({ name: "D", beside: a.id });
+  assert.deepEqual(names(todo), [["A", "C"], ["D"], ["B"]]);
+  todo.place(c.id, b.id, "swap");
+  assert.deepEqual(names(todo), [["A", "B"], ["D"], ["C"]]);
+  todo.close(c.id);
+  todo.close(b.id);
+  assert.deepEqual(names(todo), [["A"], ["D"]]);
+  assert.equal(todo.place(a.id, "nope", "swap"), null);
+  assert.equal(todo.close("nope"), null);
+  todo.rename(a.id, "x".repeat(200));
+  assert.equal(a.name.length, 60);
+});
+test("a list goes to any side of another, and a column that moves whole is still the same one", () => {
+  const todo = new Todo(), [a, b, c] = ["A", "B", "C"].map(name => todo.open({ name })), column = todo.columns[2].id;
+  todo.place(c.id, a.id, "left");
+  assert.deepEqual([names(todo), todo.columns[0].id], [[["C"], ["A"], ["B"]], column]);
+  todo.place(b.id, a.id, "above");
+  assert.deepEqual(names(todo), [["C"], ["B", "A"]]);
+  todo.place(a.id, a.id, "left");
+  assert.deepEqual(names(todo), [["C"], ["A"], ["B"]], "out of its own column");
+  todo.place(a.id, b.id, "below");
+  todo.place(b.id, a.id, "right");
+  assert.deepEqual(names(todo), [["C"], ["A"], ["B"]]);
+  for (const bad of [todo.place(a.id, a.id, "right"), todo.place(a.id, a.id, "below"), todo.place(a.id, "nope", "left"), todo.place("nope", a.id, "left"), todo.place(a.id, b.id, "inside"), todo.place(a.id, b.id)]) assert.equal(bad, null);
+  assert.deepEqual(names(todo), [["C"], ["A"], ["B"]], "and nothing is lost");
+});
+test("the page shows beforehand what the central will do, and without touching anything", () => {
+  const todo = new Todo(), [a, b, c] = ["A", "B", "C"].map(name => todo.open({ name })), before = JSON.stringify(todo.columns), ids = columns => columns.map(x => x.lists.map(l => l.id));
+  const seen = arrange(todo.columns, c.id, a.id, "below");
+  assert.equal(JSON.stringify(todo.columns), before);
+  todo.place(c.id, a.id, "below");
+  assert.deepEqual(ids(seen), ids(todo.columns));
+  assert.equal(arrange(todo.columns, b.id, b.id, "swap"), null);
+  assert.deepEqual(share([1, 1, 2], 1000, 100), [250, 250, 500]);
+  assert.deepEqual(share([1, 1, 18], 1000, 200), [200, 200, 600]);
+  assert.deepEqual(share([1, 1], 300, 200), [200, 200], "no room: each one at its least, and you scroll");
+});
+test("a minimized list keeps its place and what it has, and comes back when it is placed", () => {
+  const todo = new Todo(), a = todo.open({ name: "A" }), b = todo.open({ name: "B" });
+  todo.add(a.id, "One");
+  todo.fold(a.id, true);
+  assert.deepEqual([names(todo), a.away, texts(a)], [[["A"], ["B"]], true, ["One"]]);
+  todo.fold(a.id, false);
+  assert.equal("away" in a, false);
+  todo.fold(a.id, true);
+  todo.place(a.id, b.id, "below");
+  assert.deepEqual([names(todo), a.away], [[["B", "A"]], undefined]);
+  assert.equal(todo.fold("nope", true), null);
+});
+test("things to do: added, changed, done, moved and cleared", () => {
+  const todo = new Todo(), one = todo.add(null, " One\nwith two lines "), [list] = todo.lists, other = todo.open({ name: "Other" });
+  assert.deepEqual([list.name, one.text], ["", "One\nwith two lines"], "with no list yet, the first one is made");
+  const two = todo.add(list.id, "Two"), three = todo.add(list.id, "Three");
+  todo.move(three.id, list.id, one.id);
+  assert.deepEqual(texts(list), ["Three", "One\nwith two lines", "Two"]);
+  todo.move(one.id, other.id);
+  assert.deepEqual([texts(list), texts(other)], [["Three", "Two"], ["One\nwith two lines"]]);
+  todo.edit(two.id, "Two and a half");
+  todo.tick(two.id, true, 5);
+  assert.equal(two.done, 5);
+  todo.tick(three.id, true);
+  todo.tick(three.id, false);
+  todo.clear(list.id);
+  assert.deepEqual(texts(list), ["Three"]);
+  todo.drop(three.id);
+  assert.deepEqual(texts(list), []);
+  for (const bad of [todo.add(list.id, "  "), todo.add("nope", "x"), todo.edit("nope", "x"), todo.edit(one.id, ""), todo.move(one.id, "nope"), todo.drop("nope"), todo.tick("nope", true)]) assert.equal(bad, null);
+});
+test("they are kept, travel to the page and Faro says nothing about them", async t => {
+  const s = sandbox(t), notices = [];
+  s.session({ status: "busy" });
+  s.live({ status: "busy", pid: process.pid });
+  s.log([s.human("start")]);
+  const c = await new Central({ paths: s.paths, script: "/x/bin/faro.js", port: 0, phonePort: 0, place: async () => null, open: () => {}, notice: (...n) => notices.push(n), plan: { data: { state: "loading", limits: [], at: 0 }, refresh: async () => false }, autostart: { supported: false } }).start();
+  t.after(() => c.stop());
+  await c.act({ type: "todo", do: "open", name: "Holidays" });
+  const [list] = c.todo.lists;
+  await c.act({ type: "todo", do: "add", list: list.id, text: "Passport" });
+  s.live({ status: "idle", pid: process.pid });
+  c.tick();
+  assert.deepEqual(notices, []);
+  assert.deepEqual(new Config(s.paths.config).data.todo[0].lists[0].items.map(i => i.text), ["Passport"]);
+  for (const bad of [{ do: "add", list: "nope", text: "x" }, { do: "constructor" }, { do: "nope" }, {}]) await assert.rejects(c.act({ type: "todo", ...bad }));
+});

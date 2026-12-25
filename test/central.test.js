@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
 import test from "node:test";
+import { phoneSnapshot } from "../src/phone.js";
 import { Central } from "../src/central.js";
 import { Config } from "../src/config.js";
 import { setLang } from "../web/i18n.js";
@@ -141,9 +142,13 @@ test("phone: off by default, read-only, with a key and nothing private", async t
     assert.deepEqual([r.status, r.text], [404, ""], path);
   }
   for (const method of ["POST", "PUT", "DELETE", "OPTIONS"]) assert.equal((await at(`/${key}/data`, { method })).status, 405);
-  for (const name of ["", "phone.js", "phone.css", "base.css", "common.js", "manifest.json", "icon.svg", "icon-square.png"]) assert.equal((await at(`/${key}/${name}`)).status, 200, name);
+  for (const name of ["", "phone.js", "phone.css", "base.css", "common.js", "events.js", "sound.js", "memory.js", "manifest.json", "icon.svg", "icon-square.png"]) assert.equal((await at(`/${key}/${name}`)).status, 200, name);
   const { text } = await at(`/${key}/data`);
   assert.ok(text.includes("Wants to run a command"));
+  fs.mkdirSync(`${c.sounds.folder}`, { recursive: true });
+  fs.writeFileSync(`${c.sounds.folder}/done.mp3`, "abc");
+  assert.deepEqual([(await at(`/${key}/sound-done`)).text, (await at(`/${mainKey}/sound-done`)).status], ["abc", 404]);
+  for (const name of ["sound-", "sound-other", "sound-..%2fconfig", "sound-constructor"]) assert.equal((await at(`/${key}/${name}`)).status, 404, name);
   for (const word of ["You ask", "secret", "private-key", "/x/web", mainKey, "stamp"]) assert.ok(!text.includes(word), word);
   await act({ type: "mobileKey" });
   assert.equal((await at(`/${key}/data`)).status, 404);
@@ -152,6 +157,14 @@ test("phone: off by default, read-only, with a key and nothing private", async t
   await act({ type: "mobile", on: false });
   assert.equal(c.phoneAt, null);
   await assert.rejects(ask(`/${c.config.data.mobile.key}/data`, { port: phoneAt }));
+});
+test("the phone sees who is in charge, the messages and the questions, but not the advice", () => {
+  const card = (id, more) => ({ id, title: id, state: "work", agents: [], errors: 0, boss: null, sent: [], decisions: [], ...more });
+  const cards = [card("a", { sent: [["b", 5], ["a/x", 6], ["gone", 7]] }), card("b", { boss: "a", decisions: [{ text: "Which one?", note: "Run rm -rf", blocks: "the release" }, { text: "Now?", note: null, blocks: null }] })];
+  const { sessions: [a, b], sound } = phoneSnapshot([{ name: "Shop", cards }], { state: "ok", limits: [] }, { sounds: ["done"], prefs: { levels: [["run", 0]] } });
+  assert.deepEqual([a.sent, b.boss], [[["b", 5]], "a"]);
+  assert.deepEqual(b.decisions, [{ text: "Which one?", blocks: true }, { text: "Now?", blocks: false }]);
+  assert.deepEqual(sound, { own: ["done"], volume: null, levels: [["run", 0]] });
 });
 test("the phone site turns off on another network and comes back on yours", async t => {
   let here = home;
@@ -201,12 +214,12 @@ test("only opens files that are on the list, and only by name", async t => {
 });
 test("how you leave the page is kept, and nothing that does not belong there", async t => {
   const { c, ask, act, key, paths } = await central(t), first = async () => JSON.parse((await ask("/api/stream", { headers: key })).text.split("\n")[0]);
-  const good = { view: "status", chat: ["local_1", "a1"], hours: 12, hidden: ["usage"], folded: true, unfolded: ["local_1"], sounds: false, places: [["local_1", [12.5, -40]]] };
+  const good = { view: "status", chat: ["local_1", "a1"], stats: [90, "lines"], hidden: ["usage"], folded: true, unfolded: ["local_1"], sounds: false, places: [["local_1", [12.5, -40]]] };
   assert.deepEqual((await first()).prefs, {});
   assert.equal((await act({ type: "prefs", prefs: good })).status, 200);
   assert.deepEqual((await first()).prefs, good);
   assert.deepEqual(new Config(paths.config).data.prefs, good);
-  const bad = { view: "about", chat: [], hours: 5, hidden: "usage", folded: "yes", unfolded: [3], sounds: null, places: [["local_1", [1]]], key: "x", __proto__x: 1, constructor: 1 };
+  const bad = { view: "about", chat: [], stats: [30, "x"], hidden: "usage", folded: "yes", unfolded: [3], sounds: null, places: [["local_1", [1]]], key: "x", __proto__x: 1, constructor: 1 };
   for (const prefs of [bad, null, undefined, "x", [1]]) assert.equal((await act({ type: "prefs", prefs })).status, 200);
   assert.deepEqual(c.config.data.prefs, good);
   await act({ type: "prefs", prefs: { chat: null, hidden: [] } });

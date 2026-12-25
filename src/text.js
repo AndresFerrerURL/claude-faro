@@ -74,3 +74,5 @@ export function modelName(id) {
   const m = typeof id === "string" && id.match(/^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?!\d)/);
   return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ""}` : null;
 }
+/** The same words, however they were pasted. */
+export const plain = s => clean(s).toLowerCase();

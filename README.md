@@ -59,12 +59,12 @@ To remove it: turn off *Answer from Faro*, *List what is left to decide* and *St
 ![The Panel: what needs you, plan limits and usage on the left, live sessions in the centre, edited files on the right](docs/panel-light.png)
 
 - **Needs attention**: questions and permissions from every session, in one place.
-- **To decide**: everything your agents have left for you to decide, by project, with what holds something up first. Turn on *List what is left to decide* in Settings and they will write it down for you *(off by default)*. It adds a block of text to your `~/.claude/CLAUDE.md`, which every new chat reads. You see it before it is added, and turning it off takes it away.
+- **To decide**: everything your agents have left for you to decide, by chat, with what holds something up first. **Answer** opens a page to go through them calmly, and gives you a text to paste in the chat that makes sense on its own, even days later: it carries each question, what Claude recommended, when it came up and your answer. Turn on *List what is left to decide* in Settings and they will write it down for you *(off by default)*. It adds a block of text to your `~/.claude/CLAUDE.md`, which every new chat reads. You see it before it is added, and turning it off takes it away.
 - **Live**: one card per session, with its current step, its rhythm over the last half hour and its running subagents.
 - **Edited files**, grouped by conversation. Click one to open it in VS Code.
 - **Plan limits and usage**: how much of your 5-hour and weekly limits is gone, and which project spent it.
 
-Drag the lines between sections to resize them. Hide the sections you don't care about. Right-click the Panel icon to bring them back. Faro remembers how you left everything.
+Drag the lines between sections to resize them, and what is inside adapts to the room it has. Hide the sections you don't care about. Right-click the Panel icon to bring them back. Faro remembers how you left everything.
 
 ### One colour per state
 
@@ -96,13 +96,23 @@ To use your own, leave files in `~/Library/Application Support/Faro/sounds` with
 
 ![A session opened next to the map, with its steps, edited files, subagents and details](docs/session.png)
 
-### A timeline of your day
+### Your year with Claude
 
-![The timeline, with a bar per session showing when it worked, waited and finished](docs/timeline.png)
+![Stats: a square for each day of the year, the lighthouse with a ray for each hour, and the time spent on each project](docs/stats.png)
+
+One square per day, a lighthouse with one ray per hour, and your projects side by side: time, messages, lines, languages, and how long Claude goes on by itself for each thing you ask. Click a day or a project and the whole page is about that one. Claude deletes old chats after a while; Faro keeps the figures, so the longer it runs, the more it knows.
+
+It is all counted on your computer. *Time at work* adds up every chat, so two chats for one minute are two minutes, and it stops when nothing happens for ten.
+
+### To do
+
+![Four to-do lists sharing the page, two of them one below the other, and a bar at the bottom with one more, minimized](docs/todo.png)
+
+Your own lists, with the names you like and nothing to do with any chat. They share the page like the panes of a terminal: drag a list by its header to any side of another one, or to the middle to change places, and the rest make room as you go. The lines between them can be dragged too. The bar at the bottom has them all. Closing a list only minimizes it there, unless it is empty; right-click it in the bar to delete it. What is done is kept at the end of each list, folded away. Press `N` on any page to write something down, or open them in their own window; in Chrome and Edge it stays on top of Claude. There is a small version for the Panel too *(off by default)*: right-click the Panel icon.
 
 ### On your phone, at home
 
-![Three phones: what needs you, the Status map stood on end, and the timeline with your plan limits](docs/phone.png)
+![Three phones: what needs you, the Status map stood on end, and your last weeks in Stats](docs/phone.png)
 
 Leave the computer working and keep an eye on it from the sofa. Faro can serve a second page, just for looking, to the phones on your own Wi-Fi. There is no app to install and nothing goes through the internet.
 
@@ -112,10 +122,10 @@ Leave the computer working and keep an eye on it from the sofa. Faro can serve a
 2. With the phone on the **same Wi-Fi**, scan the QR code with its camera.
 3. Optional: add the page to your home screen, and it opens like an app.
 
-It has the Panel, Status and the timeline, with the same colours as on your computer. When a session needs you, **Answer in Claude** opens it in the Claude app on your phone, as long as that session is connected to [Remote Control](https://code.claude.com/docs/en/remote-control).
+It has the Panel, with what is left for you to decide, Status, with the chats that start other chats and the messages between them, and the totals of Stats, all with the same colours as on your computer. Touch the speaker to hear your sessions there too, with the volumes you chose on the computer. When a session needs you, **Answer in Claude** opens it in the Claude app on your phone, as long as that session is connected to [Remote Control](https://code.claude.com/docs/en/remote-control).
 
-- **It is read-only.** Nothing can be approved, answered or changed from that page.
-- **It is not encrypted**, so it never shows commands, paths or what you asked. It does show titles, questions and what each session is doing. Use it at home, not on shared networks. If your computer joins another network, it turns itself off.
+- **It is read-only.** Nothing can be approved, answered or changed from that page. Your to-do lists are not on it either.
+- **It is not encrypted**, so it never shows commands, paths or what you asked. It does show titles, questions, what is left to decide, what each session is doing and how much time each project has taken. Use it at home, not on shared networks. If your computer joins another network, it turns itself off.
 - **If it doesn't open**, choose *It won't open: use the IP address* under the QR code. Guest networks often keep devices from seeing each other, and your firewall may ask you to let Node accept connections.
 - The computer needs to be a Mac for now. The phone can be any.
 

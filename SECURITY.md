@@ -20,11 +20,15 @@ Please **don't open a public issue**. Use [private vulnerability reporting](http
 
 **The bridge**, if you turn on *Answer from Faro*, is a `PermissionRequest` hook in `~/.claude/settings.json`. Settings shows it before adding it. If anything fails it says nothing, and Claude's own prompt decides.
 
-**The rules**, if you turn on *List what is left to decide*, are a block of text in `~/.claude/CLAUDE.md`. Settings shows it before adding it, and turning it off leaves the file as it was. While it is on, an update of Faro can bring a new wording: it replaces its own block, between its two marks, and nothing else in the file. The lists your agents write are kept in Faro's own settings file, which only your user can read, and are not sent to the phone page.
+**The rules**, if you turn on *List what is left to decide*, are a block of text in `~/.claude/CLAUDE.md`. Settings shows it before adding it, and turning it off leaves the file as it was. While it is on, an update of Faro can bring a new wording: it replaces its own block, between its two marks, and nothing else in the file. The lists your agents write are kept in Faro's own settings file, which only your user can read, each with the first 280 characters of what you had just asked for, so that answering it days later makes sense. The phone page gets the questions and whether each one holds something up, but not what the agent recommends or what is held up.
+
+**Your to-do lists** are kept in that same file and never leave the computer: the phone page does not get them, and neither does Claude.
+
+**Stats** reads every transcript Claude keeps, the ones of archived chats too, and writes the figures in `stats.json`, in Faro's data folder, which only your user can read. That file has counts by day and chat, the names of the projects, the languages and models, and the names of the files that changed, without their folders. It has none of what you or Claude wrote. It stays when Claude deletes the transcripts: to forget it all, delete the file.
 
 **Your own sounds** are read from a single folder in Faro's data, by name and only if they are audio files. They need the key, like everything else.
 
-**The phone page** is off by default. It goes over HTTP, **unencrypted**, so it only shows things: no commands, no paths, no file lists and none of what you asked for. It needs the key in the QR code and turns itself off on another network. Use it at home, not on shared networks.
+**The phone page** is off by default. It goes over HTTP, **unencrypted**, so it only shows things: no commands, no paths, no file lists and none of what you asked for. It does show titles, questions, what is left to decide, what each session is doing, and how much time, how many messages and how many lines there have been, with the names of your projects. Your own sounds, if you have any, are served to it by name. It needs the key in the QR code and turns itself off on another network. Use it at home, not on shared networks.
 
 ## What it does not protect you from
 

@@ -3,18 +3,18 @@
   --ground: #fff; --lane: #f3f3f3; --ink: #0e0e0f; --soft: #626264; --line: #e3e3e3; --track: #d9d9d9; --picked: #ededed;
   --need: #c23700; --hot: #ff5c1f; --hot-ink: #1c0800; --pause: #a9a9ac;
   /* One colour per state: blue is working, purple thinking, orange waiting for you, green ready. Quiet, grey. */
-  --busy: #1f6fdb; --mind: #7a4fd6; --ready: #178a45; --ready-fill: #cfeeda;
+  --busy: #1f6fdb; --mind: #7a4fd6; --ready: #178a45; --ready-fill: #cfeeda; --light: #f47230;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --ground: #0c0c0d; --lane: #1a1a1b; --ink: #f4f4f4; --soft: #9c9c9f; --line: #29292b; --track: #3b3b3d; --picked: #262628;
     --need: #ff7a47; --pause: #636366;
-    --busy: #74adff; --mind: #b394ff; --ready: #4fca7d; --ready-fill: #173a25;
+    --busy: #74adff; --mind: #b394ff; --ready: #4fca7d; --ready-fill: #173a25; --light: #ff7d3d;
   }
 }
 * { box-sizing: border-box; margin: 0; }
 body { background: var(--ground); color: var(--ink); font: 1rem/1.45 -apple-system, system-ui, "Segoe UI", sans-serif; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 ::selection { background: var(--hot); color: var(--hot-ink); }
@@ -47,10 +47,6 @@ svg.icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor
 .span.need { background: var(--hot); }
 .span.pause { inset-block: calc(50% - 1.5px); background: var(--pause); border-radius: 0; }
 .span.done { background: var(--ready-fill); border: 1.5px solid var(--ready); }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--soft); }
-.legend span { display: flex; align-items: center; gap: 6px; }
-.legend i { position: relative; width: 20px; height: 12px; }
-.legend .span { width: 100%; }
 .empty { padding: 60px 24px; text-align: center; color: var(--soft); }
 .stale main { opacity: .45; }
 

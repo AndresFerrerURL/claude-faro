@@ -13,12 +13,15 @@ import { Autostart, currentPlace, localName, openFile, openURL, systemLang, syst
 import { Plan } from "./plan.js";
 import { phoneServer, phoneSnapshot } from "./phone.js";
 import { qr } from "./qr.js";
+import { Stats, brief } from "./stats.js";
+import { plain, short } from "./text.js";
+import { Todo } from "./todo.js";
 import { assets, send, stream } from "./web.js";
 
 const own = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const about = { version: own.version, repo: own.homepage.replace(/#.*$/, ""), license: own.license };
 export const PORT = Number(process.env.FARO_PORT) || 47625;
-const pages = { "/": "central.html", "/central.css": "central.css", "/central.js": "central.js", "/base.css": "base.css", "/common.js": "common.js", "/i18n.js": "i18n.js", "/es.js": "es.js", "/status.js": "status.js", "/events.js": "events.js", "/sizes.js": "sizes.js", "/sound.js": "sound.js", "/memory.js": "memory.js",
+const pages = { "/": "central.html", "/central.css": "central.css", "/central.js": "central.js", "/base.css": "base.css", "/common.js": "common.js", "/i18n.js": "i18n.js", "/es.js": "es.js", "/status.js": "status.js", "/todo.js": "todo.js", "/ask.js": "ask.js", "/arrange.js": "arrange.js", "/harbour.js": "harbour.js", "/answer.js": "answer.js", "/stats.js": "stats.js", "/events.js": "events.js", "/sizes.js": "sizes.js", "/sound.js": "sound.js", "/memory.js": "memory.js",
   "/manifest.json": "central.webmanifest", "/icon.svg": "icon.svg", "/icon-need.svg": "icon-need.svg", "/icon.png": "icon.png" };
 class Refused extends Error {}
 const label = { permission: "Asks for permission", question: "Stopped with a question", followUp: "Waiting for your answer" };
@@ -42,9 +45,11 @@ export class Central {
     this.paths = paths;
     this.reader = new Reader(paths);
     this.book = new ProjectBook(this.config.data.projects);
+    this.todo = new Todo(this.config.data.todo);
     this.claude = new ClaudeSettings(paths.claude, script);
     this.rules = new Rules(paths.claude);
     this.sounds = new Sounds(paths.data);
+    this.stats = new Stats(paths);
     this.autostart = autostart;
     this.plan = plan;
     this.findPlace = place;
@@ -62,7 +67,7 @@ export class Central {
     try { if (this.rules.installed) this.rules.install(); } catch {}
     this.tick();
     await this.checkPhone();
-    this.timers = [setInterval(() => this.tick(), 2000), setInterval(() => this.checkPhone(), 10_000), setInterval(() => this.#askPlan(), 10_000)];
+    this.timers = [setInterval(() => this.tick(), 2000), setInterval(() => this.checkPhone(), 10_000), setInterval(() => this.#askPlan(), 10_000), setInterval(() => this.#count(), 10 * 60_000), setTimeout(() => this.#count(), 3000)];
     return this;
   }
   stop() {
@@ -72,6 +77,16 @@ export class Central {
     this.#phone?.closeAllConnections();
     this.server.close();
     this.server.closeAllConnections();
+  }
+  /** Even if you never open the page: Claude deletes old transcripts, and what is not counted in time is lost. */
+  async #count(age = 0) { try { await this.stats.refresh(age); } catch {} const all = this.#history(); this.#small = brief(all); return all; }
+  #small = null;
+  #history() {
+    const names = this.reader.names(), { renamed } = this.book;
+    return this.stats.view((cli, place) => {
+      const chat = names.get(cli), id = chat?.id ?? cli;
+      return { title: chat?.title ?? null, project: Object.hasOwn(this.book.assigned, id) ? this.book.assigned[id] : place ? Object.hasOwn(renamed, place) ? renamed[place] : place : "General" };
+    });
   }
   /** Only while someone is looking. */
   async #askPlan() { if ((this.#clients.size || Date.now() - this.#phoneSeen < 30_000) && await this.plan.refresh()) this.#push(); }
@@ -85,6 +100,7 @@ export class Central {
     for (const c of this.#cards) this.#undecided(c);
     this.book.place(this.#cards.filter(c => c.state !== "parked"));
     this.config.data.projects = { ...this.book };
+    this.config.data.todo = this.todo.columns;
     this.config.save();
     this.#alert();
     this.#push();
@@ -92,18 +108,22 @@ export class Central {
 
   /** Keeps what is left to decide, so it is not lost when the session gets old, and leaves out what you settled. */
   #undecided(card) {
-    const { decisions, settled } = this.config.data, all = card.decisions, done = (settled[card.id] ?? []).filter(text => all.some(d => d.text === text));
+    const { decisions, settled, replied } = this.config.data, all = card.decisions, sent = replied[card.id];
+    // What you copied to answer them counts once you have sent it.
+    if (sent && card.told.some(([text, at]) => at > sent.at && plain(text).includes(plain(sent.texts[0])))) { settled[card.id] = [...settled[card.id] ?? [], ...sent.texts]; delete replied[card.id]; }
+    else if (sent && !all.some(d => sent.texts.includes(d.text))) delete replied[card.id];
+    const done = (settled[card.id] ?? []).filter(text => all.some(d => d.text === text));
     if (all.length) decisions[card.id] = all; else delete decisions[card.id];
     // Once it leaves the list it is forgotten: if it is asked again, you see it again.
     if (done.length) settled[card.id] = done; else delete settled[card.id];
-    card.decisions = all.filter(d => !done.includes(d.text));
+    card.decisions = all.filter(d => !done.includes(d.text)).map(d => replied[card.id]?.texts.includes(d.text) ? { ...d, copied: true } : d);
   }
 
   get columns() { return this.book.columns(this.#cards.filter(c => c.state !== "parked")); }
 
   #push(only) {
     const names = this.book.order.filter(n => n !== "General");
-    const body = { projects: this.columns.map(p => ({ ...p, cards: p.cards.map(({ hours, ...card }) => card) })), names: [...names, "General"], parked: this.#cards.filter(c => c.state === "parked").map(({ id, title, since, local }) => ({ id, title, since, local })), decisions: this.#cards.filter(c => c.decisions.length).map(({ id, title, local, decisions }) => ({ id, title, local, project: this.book.project(id), list: decisions })), totals: this.#totals(), plan: this.plan.data, about, settings: this.#settings() };
+    const body = { projects: this.columns.map(p => ({ ...p, cards: p.cards.map(({ hours, told, ...card }) => card) })), names: [...names, "General"], parked: this.#cards.filter(c => c.state === "parked").map(({ id, title, since, local }) => ({ id, title, since, local })), decisions: this.#cards.filter(c => c.decisions.length).map(({ id, title, local, decisions }) => ({ id, title, local, project: this.book.project(id), list: decisions })), todo: this.todo.columns, totals: this.#totals(), plan: this.plan.data, about, settings: this.#settings() };
     const text = JSON.stringify(body);
     // Sent every minute even if nothing changes, so that "3 min ago" stays true.
     const minute = Math.floor(Date.now() / 60_000), fresh = text + minute;
@@ -139,12 +159,15 @@ export class Central {
 
   #alert() {
     const waiting = this.#cards.filter(c => c.state === "need"), key = c => c.id + c.stamp;
+    const tell = (c, text) => {
+      const listening = [...this.#clients].filter(x => x.notifies);
+      for (const x of listening) x.res.write(JSON.stringify({ type: "alert", id: c.id, title: c.title, text }) + "\n");
+      if (!listening.length) this.notice(c.title, text);
+    };
     // The first read never notifies: what was already pending is on the page.
     if (this.#notified) {
       for (const c of waiting.filter(c => !this.#notified.has(key(c)))) {
-        const listening = [...this.#clients].filter(x => x.notifies), text = `${t(label[c.need.kind])}: ${c.need.text}`;
-        for (const x of listening) x.res.write(JSON.stringify({ type: "alert", id: c.id, title: c.title, text }) + "\n");
-        if (!listening.length) this.notice(c.title, text);
+        tell(c, `${t(label[c.need.kind])}: ${c.need.text}`);
       }
     }
     this.#notified = new Set(waiting.map(key));
@@ -161,7 +184,7 @@ export class Central {
     if (!mobile.networks.includes(place.network)) return this.#closePhone({ state: "newNetwork" });
     if (this.#phone && this.#place?.address === place.address && this.#place.key === mobile.key) return;
     this.#closePhone();
-    const server = phoneServer(mobile.key, () => { this.#phoneSeen = Date.now(); return phoneSnapshot(this.columns, this.plan.data); });
+    const server = phoneServer(mobile.key, () => { this.#phoneSeen = Date.now(); return phoneSnapshot(this.columns, this.plan.data, { sounds: this.sounds.names, prefs: this.config.data.prefs, stats: this.#small }); }, name => this.sounds.read(name));
     try {
       await new Promise((resolve, reject) => server.once("error", reject).listen(this.phonePort, place.address, resolve));
     } catch (e) {
@@ -201,7 +224,6 @@ export class Central {
         break;
       }
       case "seen": { const c = current(); data.hidden[c.id] = c.stamp; break; }
-      case "park": { const c = current(); data.parked[c.id] = c.stamp; break; }
       // Removing it also marks it as seen. It comes back by itself as soon as you do something in it.
       case "remove": { const c = current(); if (!["done", "idle"].includes(c.state)) refuse(t("That session has not finished")); data.hidden[c.id] = data.removed[c.id] = c.stamp; break; }
       case "settle": {
@@ -210,7 +232,21 @@ export class Central {
         data.settled[c.id] = [...data.settled[c.id] ?? [], a.text];
         break;
       }
+      case "replied": {
+        const c = find(a.id), texts = c.decisions.map(d => d.text).filter(text => Array.isArray(a.texts) && a.texts.includes(text));
+        if (!texts.length) refuse(t("That is no longer on the list"));
+        data.replied[c.id] = { at: Date.now(), texts };
+        break;
+      }
       case "solo": { const c = find(a.id); if (a.on === true) data.solo[c.id] = true; else delete data.solo[c.id]; break; }
+      case "todo": {
+        const { todo } = this, does = {
+          open: () => todo.open(a), rename: () => todo.rename(a.list, a.name), close: () => todo.close(a.list), fold: () => todo.fold(a.list, a.on === true), place: () => todo.place(a.list, a.by, a.side), clear: () => todo.clear(a.list),
+          add: () => todo.add(a.list, a.text), edit: () => todo.edit(a.id, a.text), tick: () => todo.tick(a.id, a.on === true), drop: () => todo.drop(a.id), move: () => todo.move(a.id, a.list, a.before)
+        };
+        (Object.hasOwn(does, a.do) ? does[a.do]() : null) ?? refuse(t("That could not be done in the list"));
+        break;
+      }
       case "restore": delete data.removed[find(a.id).id]; break;
       case "move": this.book.move(find(a.id).id, name(a.name)); break;
       case "rename": this.book.rename(name(a.old), name(a.name)); break;
@@ -254,7 +290,7 @@ export class Central {
       default: refuse(t("Unknown action"));
     }
     const ids = new Set(this.#cards.map(c => c.id));
-    for (const table of [data.hidden, data.parked, data.removed, data.decisions, data.settled, data.solo]) for (const id in table) if (!ids.has(id)) delete table[id];
+    for (const table of [data.hidden, data.parked, data.removed, data.decisions, data.settled, data.replied, data.solo]) for (const id in table) if (!ids.has(id)) delete table[id];
     this.tick();
     this.config.save();
   }
@@ -277,6 +313,7 @@ export class Central {
       const sound = this.sounds.read(path.slice(11));
       return sound ? send(res, 200, sound.type, sound.body) : send(res, 404);
     }
+    if (route === "GET /api/stats") return send(res, 200, "application/json", JSON.stringify(await this.#count(20_000)));
     if (route === "GET /api/stream") {
       const client = { res, notifies: query === "avisos=1" };
       stream(res);

@@ -1,10 +1,14 @@
 import { LANGS, getLang, setLang, t, translatePage } from "./i18n.js";
-import { $, age, ago, amount, bar, clock as time, count, drawWheel, el, icon, lane, legend, limitRows, live, pulse, status, steps, tick, tightest, wants } from "./common.js";
+import { $, age, ago, amount, bar, clock as time, copy as clip, count, drawWheel, el, icon, lane, limitRows, live, pitchOf, pulse, status, steps, tick, tightest, together, wants } from "./common.js";
 import { flush, recall, remember, restore } from "./memory.js";
 import { audible, changes, small } from "./events.js";
-import { resizable } from "./sizes.js";
+import { answering } from "./answer.js";
+import { ask as question, asking } from "./ask.js";
+import { resizable, squeeze } from "./sizes.js";
 import { sound, voice } from "./sound.js";
+import { statsPage } from "./stats.js";
 import { statusMap } from "./status.js";
+import { lists } from "./todo.js";
 
 // The key arrives once in the URL, after the #, and stays in this browser.
 if (location.hash.length > 30) {
@@ -12,16 +16,17 @@ if (location.hash.length > 30) {
   history.replaceState(null, "", location.pathname + location.search);
 }
 const key = localStorage.getItem("faro"), query = new URLSearchParams(location.search), alone = query.get("session");
-const PARTS = { needs: "Needs attention", decide: "To decide", done: "Finished, not seen", plan: "Plan limits", usage: "Usage", wall: "Live", files: "Edited files" };
-const VIEWS = ["panel", "status", "timeline", "parked", "settings", "about"];
-let board = null, now = 0, hours = 3, selected = alone, agent = null, map = null, pip = null, composing = false;
+const PARTS = { needs: "Needs attention", decide: "To decide", done: "Finished, not seen", plan: "Plan limits", usage: "Usage", wall: "Live", todo: "To do", files: "Edited files" };
+/** The ones that are off until you turn them on. */
+const EXTRAS = new Set(["todo"]);
+const VIEWS = ["panel", "status", "stats", "todo", "settings", "about"];
+let board = null, now = 0, selected = alone, agent = null, map = null, pip = null, composing = false;
 let view = alone ? "session" : VIEWS.find(v => v === query.get("view")) ?? "panel";
 let hidden = new Set(), unfolded = new Set();
 /** A window opened for one thing stays on it and does not change where the main one was. */
 const main = !alone && !query.has("view");
 /** Leaves everything as it was the last time. */
 function resume() {
-  hours = recall("hours", 3);
   hidden = new Set(recall("hidden", []));
   unfolded = new Set(recall("unfolded", []));
   fold(recall("folded", false));
@@ -88,7 +93,7 @@ async function listen() {
       buffer += value;
       for (let end; (end = buffer.indexOf("\n")) >= 0; buffer = buffer.slice(end + 1)) if (end) receive(JSON.parse(buffer.slice(0, end)));
     }
-  } catch {}
+  } catch (e) { if (!mine.signal.aborted) console.error(e); }
   clearTimeout(quiet);
   if (mine !== connection) return;
   document.body.classList.add("stale");
@@ -123,8 +128,6 @@ function receive(message) {
 }
 
 /** Each chat has its own pitch, so that you end up telling them apart by ear. */
-const PITCH = [1, 1.122, 0.891, 1.189, 0.944, 1.06];
-const pitchOf = id => PITCH[Math.max(0, cards().map(s => s.id).sort().indexOf(id.split("/")[0])) % PITCH.length];
 /** Moves the map and makes it sound. It all arrives at once, every two seconds: here it is spread out, as it happened. */
 function happen(events) {
   const inMap = view === "status" && map;
@@ -133,7 +136,7 @@ function happen(events) {
   // What you hear goes one by one, each thing with its movement. What you don't, moves in between.
   let turn = 0;
   for (const e of events.slice(0, 40)) setTimeout(() => {
-    const tell = (name, id) => { if (heard.has(e)) sound.tell(name, { pan: inMap ? map.panOf(id) : 0, tune: pitchOf(id) }); };
+    const tell = (name, id) => { if (heard.has(e)) sound.tell(name, { pan: inMap ? map.panOf(id) : 0, tune: pitchOf(cards(), id) }); };
     if (e.kind !== "message") { if (inMap) map.react(e); return tell(e.kind, e.id); }
     tell("send", e.id);
     if (inMap) map.deliver(e.id, e.to, () => tell("arrive", e.to));
@@ -196,6 +199,8 @@ function fill(name, signature, build) {
   if (!box || box.signature === text) return;
   box.signature = text;
   keep(box, () => box.replaceChildren(...[build()].flat(Infinity).filter(Boolean)));
+  const body = box.closest(".module > div");
+  if (body) squeeze(body);
 }
 const redraw = name => { if (slots[name]) slots[name].signature = null; draw(); };
 
@@ -209,7 +214,7 @@ function keep(box, change) {
   const again = name && [...box.querySelectorAll("[data-key]")].find(n => n.dataset.key === name);
   if (!again) return;
   again.focus({ preventScroll: true });
-  if (at != null && again.type === "text") again.setSelectionRange(at, at);
+  if (at != null && ["text", "textarea"].includes(again.type)) again.setSelectionRange(at, at);
 }
 
 function draw() {
@@ -223,7 +228,7 @@ function draw() {
   if ($("need").textContent !== c.text) $("need").textContent = c.text;
   badge.textContent = c.waiting || "";
   wheel();
-  for (const b of document.querySelectorAll("[data-view]")) if (b.dataset.view === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  for (const b of document.querySelectorAll("[data-view]")) if (b.dataset.view === (view === "answer" ? "panel" : view)) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   document.body.classList.toggle("alone", !!alone);
   const { mount, update } = views[view], id = view === "panel" ? `panel ${[...hidden].sort()}` : view;
   if (mounted !== id) {
@@ -233,6 +238,7 @@ function draw() {
     $("main").scrollTo(0, 0);
   }
   update(minute);
+  todo.update(board.todo);
   drawPip();
 }
 /** When a session opens or closes, its card grows or shrinks into place. */
@@ -242,7 +248,7 @@ function go(next, id = selected, sub = null) {
     selected = id;
     agent = sub;
     draw();
-    if (!main || view === "about") return;
+    if (!main || view === "about" || view === "answer") return;
     remember("view", view);
     remember("chat", view === "status" && selected ? [selected, agent].filter(Boolean) : null);
   };
@@ -255,9 +261,11 @@ const focusOn = (id, sub) => { go("status", id, sub); map?.show(sub ? `${id}/${s
 
 // Panel
 
-const shown = name => !hidden.has(name);
+/** What is kept is what you have changed: a section you have hidden, or an extra you have turned on, with a “+” in front. */
+const shown = name => EXTRAS.has(name) ? hidden.has(`+${name}`) : !hidden.has(name);
 function show(name, on) {
-  if (on) hidden.delete(name); else hidden.add(name);
+  const extra = EXTRAS.has(name);
+  if (on === extra) hidden.add(extra ? `+${name}` : name); else hidden.delete(extra ? `+${name}` : name);
   remember("hidden", [...hidden]);
   draw();
 }
@@ -289,13 +297,8 @@ function pane(s) {
   return b;
 }
 const paneSign = s => [s.id, s.title, s.local, s.state, s.doing, s.need?.text, s.now, s.steps, s.beats, s.model, s.context, s.edited, s.errors, s.decisions.length, find(s.boss)?.title, s.agents.filter(a => a.state === "running").map(a => [a.name, a.doing]), projectOf(s.id)];
-/** What is running, what is waiting for you and what finished recently. The rest is in Parked. */
-const active = () => together(cards().filter(s => s.state !== "idle" || s.recent)), asleep = () => cards().filter(s => s.state === "idle" && !s.recent);
-/** Whoever starts other chats goes first and its chats right after. */
-function together(list) {
-  const here = new Set(list.map(s => s.id)), family = s => [s, ...list.filter(c => c.boss === s.id).flatMap(family)];
-  return list.filter(s => !here.has(s.boss)).flatMap(family);
-}
+/** What is running, what is waiting for you and what finished recently. The rest, in the search. */
+const active = () => together(cards().filter(s => s.state !== "idle" || s.recent));
 function fillWall(minute, list) {
   fill("wall", [minute, list.map(paneSign)], () => list.length ? list.map(pane) : el("p", "empty", cards().length ? t("Nothing running right now.") : t("No recent sessions. When you start one in Claude, it will show up here.")));
 }
@@ -304,13 +307,14 @@ const views = {
   panel: {
     mount() {
       const columns = [
-        ["minmax(280px, 9.2fr)", "needs", part("needs", null, "wide"), part("decide", null, "some"), part("done", null, "fit"), part("plan", null, "fit"), part("usage")],
+        ["minmax(280px, 9.2fr)", "needs", part("needs", null, "wide"), part("decide", null, "some"), part("done", null, "fit"), part("plan", null, "fit"), part("usage", tool("stats", t("See the stats"), () => go("stats", null)))],
         ["minmax(0, 24fr)", "wall", part("wall", [tool("modules", t("Choose what to show"), e => { const at = e.currentTarget.getBoundingClientRect(); choose(at.left, at.bottom + 5); }), tool("grow", t("Open Status"), () => go("status", null))])],
-        ["minmax(250px, 8.4fr)", "files", part("files")]
+        ["minmax(250px, 8.4fr)", "files", part("todo", [tool("detach", t("Open it in its own window"), floatTodo), tool("grow", t("See every list"), () => go("todo", null))], "some"), part("files")]
       ].map(([width, name, ...parts]) => [width, name, parts.filter(Boolean)]).filter(([, , parts]) => parts.length);
       const panel = el("div", "panel", columns.map(([, name, parts]) => { const box = el("div", "stack", parts); box.dataset.column = name; return box; }));
       refit = resizable(panel, columns.map(([width]) => width), () => sound.play("plug"));
       refit();
+      if (slots.todo) slots.todo.append(todo.mini().root);
       if (!columns.length) panel.append(el("div", "empty", el("p", "", t("You have hidden every section of the Panel.")), button(t("Choose what to show"), "main", e => { const at = e.currentTarget.getBoundingClientRect(); choose(at.left, at.bottom + 5); })));
       return panel;
     },
@@ -338,6 +342,8 @@ const views = {
       fill("plan", [minute, board.plan], () => plan(board.plan));
       fill("usageNote", sums.tokens, () => t("{0} tokens in 24 h", amount(sums.tokens)));
       fill("usage", [sums.hours, sums.first, sums.projects], usage);
+      const left = board.todo.flatMap(c => c.lists).flatMap(l => l.items).filter(i => !i.done).length;
+      fill("todoNote", left, () => left ? String(left) : "");
       const files = all.filter(s => s.files.length).sort((a, b) => b.files[0][1] - a.files[0][1]);
       fill("filesNote", 0, () => t("last 24 h"));
       fill("files", [files.map(s => [s.id, s.title, s.files]), [...unfolded]], () => files.length ? files.map(filesOf) : el("p", "none quiet", t("None yet.")));
@@ -369,11 +375,43 @@ const views = {
     mount: () => el("div", "full only", el("section", "big", slot("bigHead", "div", "head"), el("div", "bodies", el("div", "left", slot("main", "div", "main"), slot("bigLog")), slot("side", "div", "right")))),
     update: minute => session(find(alone), minute, false)
   },
-  timeline: { mount: () => slot("page"), update: minute => fill("page", [minute, hours, cards().map(s => [s.id, s.title, s.state, s.spans, projectOf(s.id)])], timeline) },
-  parked: { mount: () => slot("page"), update: minute => fill("page", [minute, board.parked, asleep().map(s => [s.id, s.title, s.since])], parked) },
+  answer: { mount: () => reply.mount(), update: () => reply.update(board.decisions.find(c => c.id === selected) ?? null, keep) },
+  stats: { mount: () => stats.mount(), update: () => stats.update() },
+  todo: { mount: () => todo.page, update() {} },
   about: { mount: () => slot("page"), update: () => fill("page", board.about, about) },
   settings: { mount: () => slot("page"), update: () => fill("page", [board.settings, "Notification" in window && Notification.permission], settings) }
 };
+
+// To do
+
+const todo = lists({ act, dropped: () => sound.play("plug"), options });
+const pad = $("jot");
+/** The small one, on top of whatever page you are on. */
+function jot() {
+  if (!board || pad.open) return;
+  window.focus();
+  const small = todo.mini();
+  pad.replaceChildren(small.root);
+  pad.showModal();
+  todo.update(board.todo);
+  small.field.focus();
+}
+pad.onclick = e => { if (e.target === pad) pad.close(); };
+pad.onclose = () => pad.replaceChildren();
+/** The lists on their own. In Chrome and Edge they stay on top of Claude, so you can write without leaving it. */
+async function floatTodo() {
+  const normal = () => popup("view=todo", 420, 560);
+  if (!("documentPictureInPicture" in window)) return normal();
+  let win;
+  try { win = await documentPictureInPicture.requestWindow({ width: 340, height: 420 }); } catch { return normal(); }
+  const { document: page } = win, small = todo.mini();
+  dress(page);
+  page.title = t("To do");
+  page.body.className = "jots";
+  page.body.append(small.root);
+  todo.update(board.todo);
+  small.field.focus();
+}
 
 /** The wheel in the sidebar. Shows the 5 hours, or whichever is about to run out. */
 function wheel() {
@@ -394,7 +432,7 @@ function plan({ state, limits, at }) {
   if (state !== "ok") {
     const help = { loading: t("Asking Claude…"), missing: t("This needs the “claude” command on this computer."), none: t("Claude is not saying right now. Faro will ask again by itself."),
       login: t("One step left, just once: type this in your terminal and sign in with your account.") }[state];
-    const command = "claude auth login", copy = button(t("Copy"), "", async () => { try { await navigator.clipboard.writeText(command); toast(t("Copied. Paste it in your terminal.")); } catch { toast(t("The browser would not allow copying")); } });
+    const command = "claude auth login", copy = button(t("Copy"), "", async () => { toast(await clip(command) ? t("Copied. Paste it in your terminal.") : t("The browser would not allow copying")); });
     return el("div", "limits", el("p", "quiet", help), state === "login" && el("div", "command", el("code", "", command), copy));
   }
   return el("div", "limits", limitRows(limits, now), now - at > 900_000 && el("p", "soft", t("As of {0} ago", ago(now, at))));
@@ -410,22 +448,45 @@ function usage() {
   el("dl", "facts", projects.slice(0, 5).flatMap(([name, n]) => [el("dt", "cut", name), el("dd", "", amount(n))])));
 }
 
-/** What is left to decide, by project. What holds something up goes first. */
-function undecided(chats) {
-  const all = chats.flatMap(chat => chat.list.map(d => ({ ...d, chat }))).sort((a, b) => !!b.blocks - !!a.blocks);
-  return [...new Set(all.map(d => d.chat.project))].map(name => el("section", "decide", el("h3", "cut", name), all.filter(d => d.chat.project === name).map(d => decision(d, d.chat))));
+/** Where you were before answering, to go back there. */
+let from = ["panel", null];
+const reply = answering({ toast, now: () => now, back: () => go(...from), visit: chat => act("open", { id: chat.id }),
+  async copied(chat, texts) { await act("replied", { id: chat.id, texts }); if (chat.local) act("open", { id: chat.id }); } });
+function respond(id, text) {
+  if (view !== "answer") from = [view, view === "status" ? selected : null];
+  go("answer", id);
+  if (text) reply.show(text);
 }
-function decision({ text, note, blocks }, chat, inside = false) {
-  const from = el("button", "from cut", chat.title), settle = tool("done", t("Already decided"), () => act("settle", { id: chat.id, text }));
-  from.dataset.key = `de ${chat.id} ${text}`;
+/** What is left to decide, by chat. What holds something up goes first. */
+function undecided(chats) {
+  const urgent = c => c.list.some(d => d.blocks);
+  return [...chats].sort((a, b) => urgent(b) - urgent(a)).map(chat => {
+    const from = el("button", "from cut", chat.title), there = chat.local && tool("chat", t("Go to chat: {0}", chat.title), () => act("open", { id: chat.id })), answer = el("button", "all", t("Answer"));
+    from.dataset.key = `de ${chat.id}`;
+    // Old ones are not on the map: they open in Claude.
+    from.onclick = () => find(chat.id) ? focusOn(chat.id) : act("open", { id: chat.id });
+    from.disabled = !chat.local && !find(chat.id);
+    if (there) { there.classList.add("talk"); there.dataset.key = `ve ${chat.id}`; }
+    answer.dataset.key = `contesta ${chat.id}`;
+    answer.title = t("Answer from here, and take it to the chat");
+    answer.onclick = () => respond(chat.id);
+    const box = el("section", "decide", el("h3", "", from, el("span", "cut where", chat.project), answer, there), [...chat.list].sort((a, b) => !!b.blocks - !!a.blocks).map(d => decision(d, chat)));
+    box.dataset.chat = chat.id;
+    return box;
+  });
+}
+function decision({ text, note, blocks, at, copied }, chat) {
+  const settle = tool("done", t("Already decided"), () => act("settle", { id: chat.id, text })), question = el("button", "question", text);
   settle.dataset.key = `ya ${chat.id} ${text}`;
-  // Parked ones are not on the map: they open in Claude.
-  from.onclick = () => find(chat.id) ? focusOn(chat.id) : act("open", { id: chat.id });
-  from.disabled = !chat.local && !find(chat.id);
-  const box = el("div", "decision", el("div", "", el("b", "", text), note && el("p", "", note), blocks && el("p", "blocks", t("Holds up: {0}", blocks)), !inside && from), settle);
-  if (!inside) box.dataset.chat = chat.id;
+  question.dataset.key = `duda ${chat.id} ${text}`;
+  question.onclick = () => respond(chat.id, text);
+  const box = el("div", "decision", el("div", "", question, note && el("p", "", note), blocks && el("p", "blocks", t("Holds up: {0}", blocks)), copied && el("p", "copied", t("Copied, but not sent yet."))), settle);
+  box.title = [note, blocks && t("Holds up: {0}", blocks), at && ago(now, at)].filter(Boolean).join("\n");
   return box;
 }
+
+/** Stats does its own drawing: it only asks the central for the figures. */
+const stats = statsPage({ async load() { const r = await fetch("/api/stats", { headers: { "x-faro-key": key } }); if (!r.ok) throw new Error(r.status); return r.json(); } });
 
 let refit = () => {};
 /** Which sections the Panel shows. It stays open while you choose, and Faro remembers. */
@@ -441,40 +502,44 @@ function choose(x, y, from) {
     };
     const rows = Object.entries(PARTS).map(([name, title]) => row(name, t(title), "menuitemcheckbox", () => show(name, !shown(name)), shown(name)));
     box.replaceChildren(...[from && row("from", t("Hide “{0}”", t(PARTS[from])), "menuitem", () => { show(from, false); box.hidePopover(); }), el("b", "", t("Show in the Panel")), ...rows,
-      Object.keys(PARTS).some(name => !shown(name)) && row("all", t("Show all"), "menuitem", () => { hidden.clear(); remember("hidden", []); draw(); })].filter(Boolean));
+      Object.keys(PARTS).some(name => !shown(name)) && row("all", t("Show all"), "menuitem", () => { hidden = new Set([...EXTRAS].map(name => `+${name}`)); remember("hidden", [...hidden]); draw(); })].filter(Boolean));
     if (key) (box.querySelector(`[data-key="${key}"]`) ?? box.querySelector("button")).focus({ focusVisible: false });
   };
   build();
   asMenu(box, t("Show in the Panel"), x, y);
 }
-function float(box, x, y) {
+/** `up`: it opens upwards from there. */
+function float(box, x, y, up) {
   box.classList.add("float");
   box.popover = "auto";
   document.body.append(box);
   box.showPopover();
   box.style.left = `${Math.max(6, Math.min(x, innerWidth - box.offsetWidth - 6))}px`;
-  box.style.top = `${Math.max(6, Math.min(y, innerHeight - box.offsetHeight - 6))}px`;
+  box.style.top = `${Math.max(6, Math.min(up ? y - box.offsetHeight : y, innerHeight - box.offsetHeight - 6))}px`;
   box.addEventListener("toggle", t => { if (t.newState === "closed") box.remove(); });
 }
 
-/** The right-click menu, the same in the Panel, in Status and in Parked. */
+/** The right-click menu, the same in the Panel and in Status. */
 function menu(s, x, y) {
-  const boss = leader(s), mark = { id: s.id, stamp: s.stamp }, item = (text, name, action) => {
-    const b = el("button", "", icon(name), text);
+  const boss = leader(s), mark = { id: s.id, stamp: s.stamp };
+  options(s.title, [s.local && [t("Go to chat"), "chat", () => open(s)],
+    (s.state === "need" || s.state === "done") && [t("Mark as seen"), "done", () => act("seen", mark)],
+    (s.state === "done" || s.recent) && [t("Remove from here"), "close", () => { act("remove", mark); toast(t("Removed. If you want it back, look for it with ⌘K.")); }, "closes"],
+    s.removed && [t("Show again"), "back", () => act("restore", mark)],
+    boss && [boss.solo ? t("Let its chats ask me too") : t("I only talk to “{0}”", boss.title), boss.solo ? "status" : "chat", () => through(boss, !boss.solo)],
+    [t("Open in its own window"), "detach", () => detach(s)]], x, y);
+}
+/** A menu with these: what each one says, its icon and what it does. */
+function options(label, rows, x, y, up) {
+  const box = el("div", "menu", rows.filter(Boolean).map(([text, name, action, cls]) => {
+    const b = el("button", cls, icon(name), text);
     b.setAttribute("role", "menuitem");
     b.onclick = () => { box.hidePopover(); action(); };
     return b;
-  };
-  const box = el("div", "menu", s.local && item(t("Go to chat"), "chat", () => open(s)),
-    (s.state === "need" || s.state === "done") && item(t("Mark as seen"), "done", () => act("seen", mark)),
-    (s.state === "done" || s.recent) && closes(item(t("Remove from here"), "close", () => { act("remove", mark); toast(t("Removed. It is still in Parked if you want it back.")); })),
-    s.removed && item(t("Show again"), "back", () => act("restore", mark)),
-    s.state === "idle" && closes(item(t("Park"), "parked", () => act("park", mark))),
-    boss && item(boss.solo ? t("Let its chats ask me too") : t("I only talk to “{0}”", boss.title), boss.solo ? "status" : "chat", () => through(boss, !boss.solo)),
-    item(t("Open in its own window"), "detach", () => detach(s)));
-  asMenu(box, s.title, x, y);
+  }));
+  asMenu(box, label, x, y, up);
 }
-function asMenu(box, label, x, y) {
+function asMenu(box, label, x, y, up) {
   box.setAttribute("role", "menu");
   box.setAttribute("aria-label", label);
   box.onkeydown = e => {
@@ -484,12 +549,13 @@ function asMenu(box, label, x, y) {
     all[(at + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length].focus();
   };
   sound.play("open");
-  float(box, x, y);
+  float(box, x, y, up);
   box.querySelector("button").focus({ focusVisible: false });
 }
 addEventListener("contextmenu", e => {
   const on = e.target.closest?.("[data-chat], [data-part], [data-view=panel]"), s = on && board && find(on.dataset.chat);
-  if (!on || !board || (on.dataset.chat && !s) || e.target.closest("input, pre")) return;
+  // Other pages have sections too, and those are not for the Panel to hide.
+  if (!on || !board || (on.dataset.chat && !s) || (on.dataset.part && !PARTS[on.dataset.part]) || e.target.closest("input, textarea, pre")) return;
   e.preventDefault();
   // With the keyboard there is no mouse to point: it shows next to the box.
   const at = on.getBoundingClientRect(), mouse = e.clientX || e.clientY;
@@ -518,7 +584,7 @@ function session(s, minute, inMap) {
   fill("main", [minute, s.id, s.stamp, s.state, s.now, s.steps, s.request, s.decisions, answered.has(s.request?.id)], () => [
     s.state === "need" ? el("div", "ask", ask(s)) : [el("h2", "", s.now), bar(s), status(s, now)],
     el("div", "actions", s.state !== "need" && (s.local ? talk(s, "main") : el("p", "hint", t("It is in your terminal."))), dismiss(s)),
-    s.decisions.length > 0 && el("section", "decide", el("h3", "", t("To decide")), s.decisions.map(d => decision(d, s, true)))]);
+    s.decisions.length > 0 && el("section", "decide", el("h3", "", t("To decide"), button(t("Answer"), "", () => respond(s.id))), s.decisions.map(d => decision(d, s)))]);
   fill("bigLog", [s.id, s.log, s.files], () => work(s));
   const crew = cards().filter(c => c.boss === s.id);
   fill("side", [minute, s.id, s.boss, s.solo, crew.map(c => [c.id, c.title, c.state]), s.steps, s.agents, s.asked, s.spans, s.model, s.effort, s.context, s.turns, s.edited, s.errors, project, board.names], () => {
@@ -560,11 +626,11 @@ function projectPicker(s, project) {
   pick.setAttribute("aria-label", t("Project"));
   pick.dataset.key = "proyecto";
   pick.onchange = async () => {
-    const name = pick.value || prompt(t("What is the project called?"));
+    const name = pick.value || await question({ title: t("What is the project called?"), yes: t("Create"), value: "" });
     if (!name || !await act("move", { id: s.id, name })) redraw("side");
   };
   const rename = button(t("Rename"), "", async () => {
-    const name = prompt(t("New name for “{0}”", project), project);
+    const name = await question({ title: t("New name for “{0}”", project), yes: t("Rename"), value: project });
     if (name && name !== project) act("rename", { old: project, name });
   });
   return el("div", "actions", pick, project !== "General" && rename);
@@ -572,7 +638,7 @@ function projectPicker(s, project) {
 function dismiss(s) {
   if (s.state === "need" || s.state === "done") return button(t("Seen"), "", () => act("seen", { id: s.id, stamp: s.stamp }));
   if (s.recent) return button(t("Remove from here"), "", () => act("remove", { id: s.id, stamp: s.stamp }));
-  if (s.state === "idle") return button(t("Park"), "", () => act("park", { id: s.id, stamp: s.stamp }));
+  if (s.removed) return button(t("Show again"), "", () => act("restore", { id: s.id, stamp: s.stamp }));
   return null;
 }
 function talk(s, cls = "") {
@@ -635,65 +701,6 @@ function request(s, there) {
   check();
   return form;
 }
-// Timeline
-
-function timeline() {
-  const start = now - hours * 3600_000, step = { 3: 1, 12: 3, 24: 6 }[hours], ticks = el("div", "ticks"), first = new Date(start);
-  for (let t = first.setMinutes(60, 0, 0); t < now; t += 3600_000) {
-    const at = (t - start) / (now - start);
-    if (new Date(t).getHours() % step || at < 0.03 || at > 0.92) continue;
-    const mark = el("span", "", new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
-    mark.style.left = `${at * 100}%`;
-    ticks.append(mark);
-  }
-  ticks.append(el("span", "", t("Now")));
-  const range = el("div", "hours", [3, 12, 24].map(h => {
-    const b = el("button", "", `${h} h`);
-    b.setAttribute("aria-pressed", h === hours);
-    b.dataset.key = `h${h}`;
-    b.onclick = () => { hours = h; remember("hours", h); draw(); };
-    return b;
-  }));
-  return el("div", "history", el("div", "tools", range, legend(), !query.has("view") && tool("detach", t("Open the timeline in its own window"), () => popup("view=timeline", 980, 460))),
-    el("div", "track", el("span"), ticks), tracks());
-}
-
-function tracks() {
-  return board.projects.flatMap(p => p.cards.map(s => {
-    const b = el("button", "track", el("div", "cut", s.title, el("span", "soft", ` ${p.name}`)), lane(s, now, hours));
-    b.dataset.key = s.id;
-    b.onclick = () => focusOn(s.id);
-    return b;
-  }));
-}
-
-// Parked
-
-function parked() {
-  const input = el("input"), list = el("ul", "parked"), idle = el("ul", "parked"), head = el("h3", "", t("Resting")), other = el("h3", "", t("Parked")), fill = () => {
-    const words = input.value.toLowerCase(), rows = from => from.filter(s => s.title.toLowerCase().includes(words)).map(s => {
-      const b = el("button", "", el("span", "", s.title), el("span", "", ago(now, s.since)));
-      b.title = s.local ? t("Open in Claude") : t("It is in your terminal");
-      b.disabled = !s.local;
-      b.onclick = () => act("open", { id: s.id });
-      if (s.state) b.dataset.chat = s.id;
-      return el("li", "", b);
-    });
-    idle.replaceChildren(...rows(asleep()));
-    list.replaceChildren(...rows(board.parked));
-    head.hidden = !idle.childNodes.length;
-    other.hidden = !list.childNodes.length;
-  };
-  input.type = "text";
-  input.placeholder = t("Search by title");
-  input.setAttribute("aria-label", t("Search by title"));
-  input.dataset.key = "buscar";
-  input.value = drafts.get("buscar") ?? "";
-  input.oninput = () => { drafts.set("buscar", input.value); fill(); };
-  fill();
-  return el("div", "sheet", el("h2", "", t("Parked")), el("p", "", t("Sessions that are not in the Panel or in Status right now. Click one to open it in Claude.")), el("div", "extra start", input), head, idle, other, list);
-}
-
 // Search
 
 const finder = $("finder"), search = finder.firstElementChild;
@@ -703,7 +710,7 @@ function results() {
   found = !board ? [] : words ? [...cards().filter(match), ...board.parked.filter(match)].slice(0, 12) : cards().slice(0, 12);
   at = Math.min(at, Math.max(0, found.length - 1));
   $("found").replaceChildren(...(found.length ? found.map((s, i) => {
-    const li = el("li", "", el("span", "cut", s.title), el("span", "soft", s.state ? projectOf(s.id) : t("Parked session")));
+    const li = el("li", "", el("span", "cut", s.title), el("span", "soft", s.state ? projectOf(s.id) : t("Old session")));
     li.setAttribute("role", "option");
     li.setAttribute("aria-selected", i === at);
     li.onmousedown = e => { e.preventDefault(); pick(s); };
@@ -738,12 +745,14 @@ search.onkeydown = e => {
 function popup(search, width, height) {
   if (!window.open(`/?${search}`, `faro-${search}`, `popup,width=${width},height=${height}`)) toast(t("The browser blocked the window. Allow pop-ups for Faro."));
 }
+/** A window with nothing in it gets the looks of this one. */
+function dress(page) { for (const name of ["base", "central"]) { const link = page.createElement("link"); link.rel = "stylesheet"; link.href = `${location.origin}/${name}.css`; page.head.append(link); } }
 /** In Chrome and Edge it stays on top of everything; elsewhere it is a normal window. */
 async function detach(s) {
   const normal = () => popup(`session=${encodeURIComponent(s.id)}`, 760, 560);
   if (!("documentPictureInPicture" in window) || pip) return normal();
   try { pip = { id: s.id, window: await documentPictureInPicture.requestWindow({ width: 380, height: 200 }) }; } catch { return normal(); }
-  for (const name of ["base", "central"]) { const link = pip.window.document.createElement("link"); link.rel = "stylesheet"; link.href = `${location.origin}/${name}.css`; pip.window.document.head.append(link); }
+  dress(pip.window.document);
   pip.window.addEventListener("pagehide", () => { pip = null; });
   drawPip();
 }
@@ -791,7 +800,7 @@ function fold(on) {
   for (const n of document.querySelectorAll("#side [data-view][data-icon]")) if (on) n.title = n.querySelector("[data-t]").textContent; else n.removeAttribute("title");
 }
 function languages() {
-  return el("div", "hours", Object.entries(LANGS).map(([code, name]) => {
+  return el("div", "choice", Object.entries(LANGS).map(([code, name]) => {
     const b = el("button", "", name);
     b.lang = code;
     b.setAttribute("aria-pressed", code === getLang());
@@ -870,7 +879,7 @@ function settings() {
       el("details", "", el("summary", "", t("See the block that goes in {0}", s.file)), el("pre", "", s.preview))),
     setting(t("List what is left to decide"), t("Asks your agents to end with the decisions they need from you, and the Panel gathers them all. Adds a block to your CLAUDE.md, for the sessions you start from then on; turning it off removes it."), toggle(t("List what is left to decide"), s.rules, "rules"),
       el("details", "", el("summary", "", t("See the block that goes in {0}", s.rulesFile)), el("pre", "", s.rulesText))),
-    setting(t("View on your phone"), t("Your projects and the timeline on your phone, look but don’t touch. Works when both are on the same network."), toggle(t("View on your phone"), s.mobile.on, "mobile"), s.mobile.on && phone(s.mobile)),
+    setting(t("View on your phone"), t("Your projects and your stats on your phone, look but don’t touch. Works when both are on the same network."), toggle(t("View on your phone"), s.mobile.on, "mobile"), s.mobile.on && phone(s.mobile)),
     setting(t("Use it as an app"), t("With its own window and icon. In Chrome: menu, Cast, save and share, Install. In Safari: File, Add to Dock.")),
     !s.ready && el("div", "actions start", button(t("Start"), "main", async () => { if (await act("ready")) { go("panel"); } })));
 }
@@ -904,8 +913,12 @@ addEventListener("click", e => { const name = voice(e.target); if (name) sound.p
 addEventListener("compositionstart", () => { composing = true; });
 addEventListener("compositionend", () => { composing = false; });
 addEventListener("keydown", e => {
+  if (asking()) return;
   if ((e.metaKey || e.ctrlKey) && e.key === "k") { e.preventDefault(); openFinder(); }
-  if (e.key === "Escape" && view === "status" && board && !finder.open && !document.fullscreenElement && !e.target.matches?.("input, select")) selected ? go("status", null) : go("panel");
+  if (e.key.toLowerCase() === "n" && !e.metaKey && !e.ctrlKey && !e.altKey && !finder.open && !pad.open && !e.target.matches?.("input:not([type=checkbox], [type=radio], [type=range]), textarea, select")) { e.preventDefault(); jot(); }
+  if (view === "answer" && e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); reply.send(); }
+  if (view === "answer" && e.key === "Escape" && !finder.open && !pad.open) { if (e.target.matches?.("textarea")) e.target.blur(); else go(...from); }
+  if (e.key === "Escape" && view === "status" && board && !finder.open && !document.fullscreenElement && !pad.open && !e.target.matches?.("input, textarea, select")) selected ? go("status", null) : go("panel");
 });
 translatePage();
 fold(recall("folded", false));

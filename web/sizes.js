@@ -4,8 +4,20 @@ import { t } from "./i18n.js";
 
 // The lines between sections and between columns can be dragged. Each one keeps its share of the room, so it holds in any window.
 
-const LEAST = { column: 200, row: 76 }, TOTAL = 41.6;
+const LEAST = { column: 200, row: 80 }, TOTAL = 41.6;
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+
+/** How tightly a section is drawn: 0 with room to spare, up to 3 when there is hardly any. The CSS says what each step gives up. */
+const STEPS = 3, narrow = matchMedia("(max-width: 1060px)");
+/** Tries each step until what is inside fits. If not even the last one does, you scroll. */
+export function squeeze(box) {
+  const part = box.parentNode, at = box.scrollTop, over = () => box.scrollHeight > box.clientHeight + 1;
+  delete part.dataset.tight;
+  // In a small window sections go one below the other, each as tall as it needs.
+  if (!narrow.matches && box.clientHeight) for (let step = 1; step <= STEPS && over(); step++) part.dataset.tight = step;
+  if (box.scrollTop !== at) box.scrollTop = at;
+}
+const watcher = new ResizeObserver(all => { for (const { target } of all) if (target.isConnected) squeeze(target); });
 
 /** `widths`: what each column measures until you move it. Returns how to put everything back in place when a section comes or goes. */
 export function resizable(panel, widths, dropped) {
@@ -73,7 +85,7 @@ export function resizable(panel, widths, dropped) {
     return line;
   }
   for (const s of stacks) {
-    for (const m of parts(s)) m.append(grip("row", m));
+    for (const m of parts(s)) { watcher.observe(m.querySelector(":scope > div")); m.append(grip("row", m)); }
     if (s !== stacks.at(-1)) s.append(grip("column", s));
   }
   return fit;

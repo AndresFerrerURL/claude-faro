@@ -29,6 +29,9 @@ export class Transcript {
     this.replies = [];
     /** Who it has written to: [id or name, when]. */
     this.sent = [];
+    /** The latest things you have told it: [text, when]. */
+    this.told = [];
+    this.requests = 0;
     this.recap = this.ask = this.lastRequest = this.lastRequestAt = this.lastEventAt = this.firstEventAt = this.action = null;
     this.pendingQuestion = this.pendingQuestionID = this.place = null;
     this.log = [];
@@ -93,7 +96,7 @@ export class Transcript {
           this.action = t("Writing the answer");
           this.doing = "write";
           if (this.agent) this.said = text(block.text) && clean(block.text.replace(/^#+ .*$/gm, " ").replace(/^[-*] /gm, "")) || this.said;
-          else if (text(block.text)) this.decisions = decisions(block.text) ?? this.decisions;
+          else if (text(block.text)) this.#decide(decisions(block.text), date);
         }
       }
       if (this.pendingQuestion) this.#mark("need", date);
@@ -133,6 +136,8 @@ export class Transcript {
     this.#note(date, t(this.agent ? "Task: {0}" : "You ask: {0}", short(request, 80)), "you");
     this.lastRequest = request;
     this.lastRequestAt = date;
+    this.requests++;
+    if (date && !this.agent) this.told = [...this.told.slice(-9), [request.slice(0, 20_000), date]];
     this.plan = [];
     this.closedPlan = [];
     this.recap = null;
@@ -142,6 +147,13 @@ export class Transcript {
 
   /** Once the tool is done, what it is doing is thinking about the next step. */
   activity(now) { return this.resultAt && now - this.resultAt > 5000 ? "think" : this.doing ?? "think"; }
+
+  /** You may answer days later, talking about something else: each one keeps when it first came up, what you had asked for and how many requests you had made. */
+  #decide(list, date) {
+    if (!list) return;
+    const before = new Map((this.decisions ?? []).map(d => [d.text, d])), about = this.lastRequest && (this.lastRequest.length > 280 ? `${this.lastRequest.slice(0, 280)}…` : this.lastRequest);
+    this.decisions = list.map(d => { const { at = date, about: then = about, turn = this.requests } = before.get(d.text) ?? {}; return { ...d, at, about: then, turn }; });
+  }
 
   #mark(kind, date) {
     if (date && this.marks.at(-1)?.kind !== kind) this.marks.push({ kind, date });

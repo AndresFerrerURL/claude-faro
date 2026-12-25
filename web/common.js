@@ -8,6 +8,19 @@ export function el(tag, cls, ...content) {
   n.append(...content.flat(Infinity).filter(c => c != null && c !== false));
   return n;
 }
+/** Returns whether it could. Some browsers, such as the ones inside other apps, only allow the old way. */
+export async function copy(text, page = document) {
+  try { await page.defaultView.navigator.clipboard.writeText(text); return true; } catch {}
+  const box = page.createElement("textarea"), before = page.activeElement;
+  box.value = text;
+  box.className = "unseen";
+  page.body.append(box);
+  box.select();
+  const done = page.execCommand("copy");
+  box.remove();
+  before?.focus?.({ preventScroll: true });
+  return done;
+}
 const paths = {
   need: "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M8 4.8v3.8M8 11.2v.1",
   work: "M13.5 7A5.7 5.7 0 0 0 3.2 5M2.5 9a5.7 5.7 0 0 0 10.3 2M3 2v3h3M13 14v-3h-3",
@@ -16,6 +29,7 @@ const paths = {
   close: "M3.500 3.500l9 9M12.500 3.500l-9 9",
   detach: "M6 2.500h6.500a1 1 0 0 1 1 1V9M3.500 5.500h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1zM2.500 8h8",
   back: "M10 3L5 8l5 5",
+  next: "M6 3l5 5-5 5",
   grow: "M9.500 2.500h4v4M13.500 2.500l-4.500 4.500M6.500 13.500h-4v-4M2.500 13.500l4.500-4.500",
   search: "M7 2.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9M10.300 10.300l3.200 3.200",
   panel: "M3.500 2.500h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM6.300 2.500v11M6.300 8h7.200",
@@ -23,8 +37,12 @@ const paths = {
   chat: "M9.500 2.500h4v4M13.500 2.500L8 8M6.500 3.500h-3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3",
   fold: "M3.500 2.500h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM6 2.500v11M11 6l-2 2 2 2",
   tidy: "M2.500 4h11M2.500 8h11M2.500 12h11",
-  timeline: "M2.500 3.800h6M5 8h6M8 12.200h5.500",
-  parked: "M2.500 3h11v3h-11zM3.500 6v6.500a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V6M6.500 8.800h3",
+  stats: "M2.500 13.500h11M4 11V8M7 11V3M10 11V6M13 11V4.500",
+  plus: "M8 3v10M3 8h10",
+  minimize: "M3 12.500h10M8 2.500v7M5 6.500l3 3 3-3",
+  bin: "M2.500 4.500h11M6 4.500v-2h4v2M4 4.500l.6 9h6.800l.6-9M6.800 7v4M9.200 7v4",
+  todo: "M2.500 4.200l1.300 1.300 2.400-2.600M2.500 11.200l1.300 1.300 2.400-2.600M8.500 4.500h5M8.500 11.500h5",
+  copy: "M6.500 5.500h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1zM10.500 5.500v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2",
   loud: "M2.500 6v4h2.500l3.500 3v-10L5 6zM10.800 5.800a3 3 0 0 1 0 4.400M12.600 4a5.500 5.500 0 0 1 0 8",
   mute: "M2.500 6v4h2.500l3.500 3v-10L5 6zM11 6.300l3.400 3.400M14.400 6.300L11 9.700",
   settings: "M2.500 5h5.500M11.500 5h2M2.500 11h2M8 11h5.500M9.750 3.250a1.750 1.750 0 1 0 0 3.500 1.750 1.750 0 0 0 0-3.500M6.250 9.250a1.750 1.750 0 1 0 0 3.500 1.750 1.750 0 0 0 0-3.500",
@@ -96,6 +114,15 @@ export function live(s) {
   return box;
 }
 
+/** Whoever starts other chats goes first and its chats right after. */
+export function together(list) {
+  const here = new Set(list.map(s => s.id)), family = s => [s, ...list.filter(c => c.boss === s.id).flatMap(family)];
+  return list.filter(s => !here.has(s.boss)).flatMap(family);
+}
+/** Each chat has its own pitch, so you can tell them apart by ear. */
+const PITCH = [1, 1.122, 0.891, 1.189, 0.944, 1.06];
+export const pitchOf = (list, id) => PITCH[Math.max(0, list.map(s => s.id).sort().indexOf(id.split("/")[0])) % PITCH.length];
+
 /** What it asks of you. Without the bridge, all that is known about a permission is what it was about to do. */
 export const wants = s => s.need && (s.need.kind === "permission" && !s.request && s.need.text !== t("Needs your approval") ? t("Asks for permission: {0}", s.need.text) : s.need.text);
 
@@ -133,7 +160,6 @@ export function lane(s, now, hours) {
   }
   return box;
 }
-export const legend = () => el("div", "legend", Object.entries(names).map(([kind, name]) => el("span", "", el("i", "", el("div", `span ${kind}`)), t(name))));
 
 const number = (n, digits) => n.toLocaleString(getLang(), { maximumFractionDigits: digits });
 export const amount = n => n >= 1e6 ? `${number(n / 1e6, 1)} M` : n >= 1000 ? `${number(n / 1000, 0)} k` : `${n}`;
@@ -161,6 +187,6 @@ export function drawWheel(button, limit) {
 export const limitRows = (limits, now) => limits.map(l => {
   const fill = el("i"), box = el("div", l.low ? "limit low" : "limit", el("div", "row", el("span", "", limitName(l)), el("b", "", t("{0}%", l.used))), el("div", "tank", fill), l.resets && el("p", "soft", t("Resets {0}", when(l.resets, now))));
   fill.style.width = `${l.used}%`;
-  box.title = t("{0}% left", 100 - l.used);
+  box.title = [t("{0}% left", 100 - l.used), l.resets && t("Resets {0}", when(l.resets, now))].filter(Boolean).join(". ");
   return box;
 });

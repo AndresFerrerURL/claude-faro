@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import { Central } from "../src/central.js";
+import { letter } from "../web/answer.js";
 import { decisions } from "../src/decisions.js";
 import { Rules } from "../src/rules.js";
 import { LANGS, setLang } from "../web/i18n.js";
@@ -65,4 +67,37 @@ test("the rules leave the rest of CLAUDE.md as it was", t => {
     assert.equal(fs.readFileSync(r.file, "utf8"), text);
     assert.equal(fs.statSync(r.file).mode & 0o777, 0o640);
   }
+});
+
+test("each one remembers when it came up and what you had asked, and answering it days later makes sense on its own", async t => {
+  const s = sandbox(t), says = (text, at) => ({ type: "assistant", timestamp: new Date(s.now + at * 1000).toISOString(), message: { stop_reason: "end_turn", content: [{ type: "text", text }] } });
+  s.session({ status: "idle" });
+  s.log([s.human("Make the trailer", -9000), says("Done.\n\nTo decide:\n- Which cover goes first? The blue one. Blocks: the upload.", -8000),
+    s.human("Now fix the sign-in", -7000), says("Fixed.\n\nTo decide:\n- Which cover goes first? The blue one. Blocks: the upload.\n- Drop the old form? Yes.", -6000), s.human("And the colours", -100)]);
+  const [cover, form] = s.card().decisions;
+  assert.deepEqual([cover.about, cover.at, cover.after], ["Make the trailer", s.now - 8000_000, 2]);
+  assert.deepEqual([form.about, form.after], ["Now fix the sign-in", 1]);
+  const text = letter([cover, form, { text: "Later?", note: null, blocks: null }], { [cover.text]: { pick: "yes", words: "but darker\nand bigger" }, [form.text]: { pick: "other", words: "Keep it until May" } }, s.now);
+  assert.match(text, /2 h ago\)\. I have sent you 2 messages since\. I had just told you: “Make the trailer”/);
+  assert.match(text, /1\. \*\*Which cover goes first\?\*\*\n {3}You recommended: The blue one\.?\n {3}It was holding up: the upload\n {3}My answer: Go with what you recommended\. but darker\n {3}and bigger/);
+  assert.match(text, /2\. \*\*Drop the old form\?\*\*[\s\S]*My answer: Keep it until May/);
+  assert.match(text, /keep them on your list:\n- Later\?/);
+});
+test("the ones you answer from Faro leave the list once you send them, not before", async t => {
+  const s = sandbox(t), says = (text, at) => ({ type: "assistant", timestamp: new Date(s.now + at * 1000).toISOString(), message: { stop_reason: "end_turn", content: [{ type: "text", text }] } });
+  s.session({ status: "idle" });
+  s.log([s.human("Go", -900), says("To decide:\n- Blue or red? Blue.\n- In English too? No.", -800)]);
+  const c = await new Central({ paths: s.paths, script: "/x/bin/faro.js", port: 0, phonePort: 0, place: async () => null, open: () => {}, notice: () => {}, plan: { data: { state: "loading", limits: [], at: 0 }, refresh: async () => false }, autostart: { supported: false } }).start();
+  t.after(() => c.stop());
+  const list = () => c.columns[0].cards[0].decisions;
+  await assert.rejects(c.act({ type: "replied", id: "local_1", texts: ["Nope?"] }));
+  await c.act({ type: "replied", id: "local_1", texts: ["Blue or red?"] });
+  assert.deepEqual(list().map(d => d.copied), [true, undefined]);
+  s.log([s.human("Something else entirely", 30)], true);
+  c.tick();
+  assert.equal(list().length, 2);
+  s.log([s.human(letter([list()[0]], { "Blue or red?": { pick: "yes" } }, Date.now()), 60)], true);
+  c.tick();
+  assert.deepEqual(list().map(d => d.text), ["In English too?"]);
+  assert.deepEqual(c.config.data.replied, {});
 });

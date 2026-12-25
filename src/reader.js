@@ -107,8 +107,8 @@ export class Reader {
       place: projectName(s.cwd) ?? script?.place ?? null,
       request: mine && request ? { id: request.id, questions: questions(request), detail: detail(request) } : null,
       replies: mine ? script?.replies ?? [] : [],
-      boss: s.boss ?? null, waits: s.waits === true, called: s.called ?? null, sent: script?.sent ?? [], last: script?.lastEventAt ?? 0,
-      decisions: script?.decisions ?? decisions[s.id] ?? [],
+      boss: s.boss ?? null, waits: s.waits === true, called: s.called ?? null, sent: script?.sent ?? [], told: script?.told ?? [], used: Math.max(s.lastFocused, script?.lastRequestAt ?? 0), last: script?.lastEventAt ?? 0,
+      decisions: script?.decisions?.map(({ turn, ...d }) => ({ ...d, after: script.requests - turn })) ?? decisions[s.id] ?? [],
       local: /^local_[\w-]+$/.test(s.id),
       remote: /^session_\w+$/.test(live?.remote ?? "") ? `https://claude.ai/code/${live.remote}` : null
     };
@@ -128,6 +128,9 @@ export class Reader {
   }
   /** The full path of a file on a session's or subagent's list. The browser only ever knows names. */
   fileOf(owner, name) { return this.#paths.get(owner)?.get(name) ?? null; }
+
+  /** Every chat Claude remembers, archived ones too: from the name of its transcript to its id and title. */
+  names() { return new Map(this.#sessions().filter(s => s.cli).map(s => [s.cli, { id: s.id, title: s.title }])); }
 
   // Files
 
