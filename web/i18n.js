@@ -21,6 +21,9 @@ export function t(text, ...values) {
   return (texts[lang]?.[text] ?? text).replace(/\{(\d)\}/g, (whole, i) => values[i] ?? whole);
 }
 
+/** The same text in every language, for what may be written in any of them. */
+export const every = text => [text, ...Object.values(texts).map(words => words[text]).filter(Boolean)];
+
 /** Translates the fixed parts of the page: the text of [data-t] and the attributes that are read aloud or shown. */
 export function translatePage() {
   document.documentElement.lang = lang;

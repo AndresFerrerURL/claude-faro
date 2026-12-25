@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { action, clean, did, kind as toolKind, short } from "./text.js";
+import { decisions } from "./decisions.js";
 import { t } from "../web/i18n.js";
 import { projectName } from "./projects.js";
 import { touched } from "./touched.js";
@@ -26,6 +27,8 @@ export class Transcript {
     this.closedPlan = [];
     this.marks = [];
     this.replies = [];
+    /** Who it has written to: [id or name, when]. */
+    this.sent = [];
     this.recap = this.ask = this.lastRequest = this.lastRequestAt = this.lastEventAt = this.firstEventAt = this.action = null;
     this.pendingQuestion = this.pendingQuestionID = this.place = null;
     this.log = [];
@@ -36,6 +39,8 @@ export class Transcript {
     this.minutes = new Map();
     this.context = this.errors = this.acts = 0;
     this.model = this.said = this.doing = this.resultAt = null;
+    /** What it has left for you to decide. It stays, whatever you talk about, until another list takes its place. */
+    this.decisions = null;
   }
 
   /** The current steps or, if it has finished, the last ones it had. */
@@ -88,6 +93,7 @@ export class Transcript {
           this.action = t("Writing the answer");
           this.doing = "write";
           if (this.agent) this.said = text(block.text) && clean(block.text.replace(/^#+ .*$/gm, " ").replace(/^[-*] /gm, "")) || this.said;
+          else if (text(block.text)) this.decisions = decisions(block.text) ?? this.decisions;
         }
       }
       if (this.pendingQuestion) this.#mark("need", date);
@@ -196,6 +202,8 @@ export class Transcript {
     }
     if (["Edit", "Write", "NotebookEdit"].includes(name) && text(input.file_path ?? input.notebook_path) && date) this.files.set(input.file_path ?? input.notebook_path, date);
     if (!["AskUserQuestion", "ExitPlanMode"].includes(name)) this.#note(date, did(name, input));
+    const to = name === "SendMessage" || name.endsWith("__send_message") ? text(input.to ?? input.session_id) : null;
+    if (to && date) this.sent = [...this.sent.slice(-19), [to, date]];
     switch (name) {
       case "TodoWrite":
         this.plan = (Array.isArray(input.todos) ? input.todos : []).map(t => ({ text: text(t?.content) ?? "", status: status(t?.status) }));

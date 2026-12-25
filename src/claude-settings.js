@@ -8,6 +8,15 @@ const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v);
 const quote = s => `'${s.replaceAll("'", "'\\''")}'`;
 const mine = hook => typeof hook?.command === "string" && /faro\.js' (bridge|puente)/.test(hook.command);
 
+/** In one go, with the permissions it had. If the file is a link, it writes to the real one. */
+export function writeSafely(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const real = fs.existsSync(file) ? fs.realpathSync(file) : file, mode = fs.existsSync(real) ? fs.statSync(real).mode & 0o777 : 0o600;
+  const temporary = `${real}.faro-${process.pid}`;
+  fs.writeFileSync(temporary, text, { mode });
+  fs.renameSync(temporary, real);
+}
+
 /** Adds Faro's bridge to the Claude Code settings and removes it, touching nothing else. */
 export class ClaudeSettings {
   constructor(folder, script, node = stableNode()) {
@@ -57,12 +66,6 @@ export class ClaudeSettings {
     return all;
   }
 
-  /** In the same format Claude Code uses. If the file is a link, it writes to the real one. */
-  #write(all) {
-    fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    const real = fs.existsSync(this.file) ? fs.realpathSync(this.file) : this.file, mode = fs.existsSync(real) ? fs.statSync(real).mode & 0o777 : 0o600;
-    const temporary = `${real}.faro-${process.pid}`;
-    fs.writeFileSync(temporary, JSON.stringify(all, null, 2) + "\n", { mode });
-    fs.renameSync(temporary, real);
-  }
+  /** In the same format Claude Code uses. */
+  #write(all) { writeSafely(this.file, JSON.stringify(all, null, 2) + "\n"); }
 }

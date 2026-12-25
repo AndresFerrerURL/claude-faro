@@ -7,6 +7,8 @@ import { ProjectBook } from "./projects.js";
 import { Reader } from "./reader.js";
 import { decision } from "./requests.js";
 import { ClaudeSettings } from "./claude-settings.js";
+import { Rules } from "./rules.js";
+import { Sounds } from "./sounds.js";
 import { Autostart, currentPlace, localName, openFile, openURL, systemLang, systemNotice } from "./system.js";
 import { Plan } from "./plan.js";
 import { phoneServer, phoneSnapshot } from "./phone.js";
@@ -16,7 +18,7 @@ import { assets, send, stream } from "./web.js";
 const own = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const about = { version: own.version, repo: own.homepage.replace(/#.*$/, ""), license: own.license };
 export const PORT = Number(process.env.FARO_PORT) || 47625;
-const pages = { "/": "central.html", "/central.css": "central.css", "/central.js": "central.js", "/base.css": "base.css", "/common.js": "common.js", "/i18n.js": "i18n.js", "/es.js": "es.js", "/status.js": "status.js", "/sound.js": "sound.js", "/memory.js": "memory.js",
+const pages = { "/": "central.html", "/central.css": "central.css", "/central.js": "central.js", "/base.css": "base.css", "/common.js": "common.js", "/i18n.js": "i18n.js", "/es.js": "es.js", "/status.js": "status.js", "/events.js": "events.js", "/sizes.js": "sizes.js", "/sound.js": "sound.js", "/memory.js": "memory.js",
   "/manifest.json": "central.webmanifest", "/icon.svg": "icon.svg", "/icon-need.svg": "icon-need.svg", "/icon.png": "icon.png" };
 class Refused extends Error {}
 const label = { permission: "Asks for permission", question: "Stopped with a question", followUp: "Waiting for your answer" };
@@ -41,6 +43,8 @@ export class Central {
     this.reader = new Reader(paths);
     this.book = new ProjectBook(this.config.data.projects);
     this.claude = new ClaudeSettings(paths.claude, script);
+    this.rules = new Rules(paths.claude);
+    this.sounds = new Sounds(paths.data);
     this.autostart = autostart;
     this.plan = plan;
     this.findPlace = place;
@@ -54,6 +58,8 @@ export class Central {
   async start() {
     await new Promise((resolve, reject) => this.server.once("error", reject).listen(this.port, "127.0.0.1", resolve));
     this.port = this.server.address().port;
+    // An update can change what the block asks for. It only touches its own lines, and only if you had turned it on.
+    try { if (this.rules.installed) this.rules.install(); } catch {}
     this.tick();
     await this.checkPhone();
     this.timers = [setInterval(() => this.tick(), 2000), setInterval(() => this.checkPhone(), 10_000), setInterval(() => this.#askPlan(), 10_000)];
@@ -74,8 +80,9 @@ export class Central {
   // What you see
 
   tick() {
-    const { hidden, parked, removed } = this.config.data;
-    this.#cards = this.reader.board({ hidden, parked, removed });
+    const { hidden, parked, removed, decisions, solo } = this.config.data;
+    this.#cards = this.reader.board({ hidden, parked, removed, decisions, solo });
+    for (const c of this.#cards) this.#undecided(c);
     this.book.place(this.#cards.filter(c => c.state !== "parked"));
     this.config.data.projects = { ...this.book };
     this.config.save();
@@ -83,11 +90,20 @@ export class Central {
     this.#push();
   }
 
+  /** Keeps what is left to decide, so it is not lost when the session gets old, and leaves out what you settled. */
+  #undecided(card) {
+    const { decisions, settled } = this.config.data, all = card.decisions, done = (settled[card.id] ?? []).filter(text => all.some(d => d.text === text));
+    if (all.length) decisions[card.id] = all; else delete decisions[card.id];
+    // Once it leaves the list it is forgotten: if it is asked again, you see it again.
+    if (done.length) settled[card.id] = done; else delete settled[card.id];
+    card.decisions = all.filter(d => !done.includes(d.text));
+  }
+
   get columns() { return this.book.columns(this.#cards.filter(c => c.state !== "parked")); }
 
   #push(only) {
     const names = this.book.order.filter(n => n !== "General");
-    const body = { projects: this.columns.map(p => ({ ...p, cards: p.cards.map(({ hours, ...card }) => card) })), names: [...names, "General"], parked: this.#cards.filter(c => c.state === "parked").map(({ id, title, since, local }) => ({ id, title, since, local })), totals: this.#totals(), plan: this.plan.data, about, settings: this.#settings() };
+    const body = { projects: this.columns.map(p => ({ ...p, cards: p.cards.map(({ hours, ...card }) => card) })), names: [...names, "General"], parked: this.#cards.filter(c => c.state === "parked").map(({ id, title, since, local }) => ({ id, title, since, local })), decisions: this.#cards.filter(c => c.decisions.length).map(({ id, title, local, decisions }) => ({ id, title, local, project: this.book.project(id), list: decisions })), totals: this.#totals(), plan: this.plan.data, about, settings: this.#settings() };
     const text = JSON.stringify(body);
     // Sent every minute even if nothing changes, so that "3 min ago" stays true.
     const minute = Math.floor(Date.now() / 60_000), fresh = text + minute;
@@ -113,9 +129,10 @@ export class Central {
   }
 
   #settings() {
-    const { ready, mobile, lang } = this.config.data;
+    const { ready, mobile, lang, news } = this.config.data;
     return {
-      ready, lang, bridge: this.claude.installed, preview: this.claude.preview, file: this.claude.file.replace(process.env.HOME ?? "\0", "~"),
+      ready, lang, news: ready && news !== about.version, bridge: this.claude.installed, preview: this.claude.preview, file: tilde(this.claude.file),
+      sounds: this.sounds.names, rules: this.rules.installed, rulesText: this.rules.preview, rulesFile: tilde(this.rules.file),
       autostart: this.autostart.supported ? this.autostart.on : null, mobile: { on: mobile.on, ip: mobile.ip, ...this.mobile }
     };
   }
@@ -187,6 +204,13 @@ export class Central {
       case "park": { const c = current(); data.parked[c.id] = c.stamp; break; }
       // Removing it also marks it as seen. It comes back by itself as soon as you do something in it.
       case "remove": { const c = current(); if (!["done", "idle"].includes(c.state)) refuse(t("That session has not finished")); data.hidden[c.id] = data.removed[c.id] = c.stamp; break; }
+      case "settle": {
+        const c = find(a.id);
+        if (!c.decisions.some(d => d.text === a.text)) refuse(t("That is no longer on the list"));
+        data.settled[c.id] = [...data.settled[c.id] ?? [], a.text];
+        break;
+      }
+      case "solo": { const c = find(a.id); if (a.on === true) data.solo[c.id] = true; else delete data.solo[c.id]; break; }
       case "restore": delete data.removed[find(a.id).id]; break;
       case "move": this.book.move(find(a.id).id, name(a.name)); break;
       case "rename": this.book.rename(name(a.old), name(a.name)); break;
@@ -211,10 +235,13 @@ export class Central {
         // Everything already read was written in the other language. What was already pending is not news.
         this.reader = new Reader(this.paths);
         this.#notified = null;
+        if (this.rules.installed) this.rules.install();
         break;
       case "bridge": if (a.on === true) this.claude.install(); else this.claude.uninstall(); break;
+      case "rules": if (a.on === true) this.rules.install(); else this.rules.uninstall(); break;
       case "autostart": this.autostart.set(a.on === true); break;
-      case "ready": data.ready = true; break;
+      case "ready": data.ready = true; data.news = about.version; break;
+      case "news": data.news = about.version; break;
       case "mobile":
         data.mobile.on = a.on === true;
         // Turning it on also trusts the current network.
@@ -227,7 +254,7 @@ export class Central {
       default: refuse(t("Unknown action"));
     }
     const ids = new Set(this.#cards.map(c => c.id));
-    for (const table of [data.hidden, data.parked, data.removed]) for (const id in table) if (!ids.has(id)) delete table[id];
+    for (const table of [data.hidden, data.parked, data.removed, data.decisions, data.settled, data.solo]) for (const id in table) if (!ids.has(id)) delete table[id];
     this.tick();
     this.config.save();
   }
@@ -246,6 +273,10 @@ export class Central {
     if (!sameKey(req.headers["x-faro-key"], this.config.data.key)) return send(res, 401);
     const route = `${req.method} ${path}`;
     if (route === "GET /api/ping") return send(res, 200, "application/json", '{"faro":true}');
+    if (path.startsWith("/api/sound/") && req.method === "GET") {
+      const sound = this.sounds.read(path.slice(11));
+      return sound ? send(res, 200, sound.type, sound.body) : send(res, 404);
+    }
     if (route === "GET /api/stream") {
       const client = { res, notifies: query === "avisos=1" };
       stream(res);
@@ -266,4 +297,5 @@ export class Central {
     } catch (e) { send(res, 400, "application/json", JSON.stringify({ error: e instanceof SyntaxError ? t("Could not read that") : e.message })); }
   }
 }
+const tilde = file => file.replace(process.env.HOME ?? "\0", "~");
 function refuse(reason) { throw new Refused(reason); }

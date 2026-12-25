@@ -51,6 +51,29 @@ test("another site cannot get in, not even with the key", async t => {
   assert.ok(!page.text.includes(key["x-faro-key"]));
   assert.equal((await ask("/", { headers: { host: `localhost:${c.port}` } })).headers.location, `http://127.0.0.1:${c.port}/`);
 });
+test("you can say which chat is the only one you talk to, and the news show once", async t => {
+  const { c, act, card } = await central(t);
+  assert.equal(card().solo, false);
+  assert.equal((await act({ type: "solo", id: card().id, on: true })).status, 200);
+  assert.equal(card().solo, true);
+  await act({ type: "solo", id: card().id, on: false });
+  assert.deepEqual(c.config.data.solo, {});
+  assert.equal((await act({ type: "solo", id: "nope", on: true })).status, 400);
+  await act({ type: "ready" });
+  const before = c.config.data.news;
+  c.config.data.news = "1.0.0";
+  await act({ type: "news" });
+  assert.equal(c.config.data.news, before);
+});
+test("your own sounds need the key and never leave their folder", async t => {
+  const { ask, key, paths } = await central(t);
+  fs.mkdirSync(`${paths.data}/sounds`, { recursive: true });
+  fs.writeFileSync(`${paths.data}/sounds/done.mp3`, "abc");
+  assert.equal((await ask("/api/sound/done")).status, 401);
+  const r = await ask("/api/sound/done", { headers: key });
+  assert.deepEqual([r.status, r.headers["content-type"], r.text], [200, "audio/mpeg", "abc"]);
+  for (const path of ["/api/sound/other", "/api/sound/", "/api/sound/..%2fconfig", "/api/sound/../../config.json"]) assert.equal((await ask(path, { headers: key })).status, 404, path);
+});
 test("only the site's own files are served", async t => {
   const { ask } = await central(t);
   for (const path of ["/", "/central.js", "/central.css", "/base.css", "/common.js", "/memory.js", "/manifest.json", "/icon.svg", "/icon.png"]) assert.equal((await ask(path)).status, 200, path);
@@ -188,4 +211,33 @@ test("how you leave the page is kept, and nothing that does not belong there", a
   assert.deepEqual(c.config.data.prefs, good);
   await act({ type: "prefs", prefs: { chat: null, hidden: [] } });
   assert.deepEqual((await first()).prefs, { ...good, chat: null, hidden: [] });
+});
+test("what is left to decide: gathered, settled one by one and asked again", async t => {
+  const { c, act, ask, key, log, paths, human, end } = await central(t), says = text => ({ ...end(-10), message: { stop_reason: "end_turn", content: [{ type: "text", text }] } });
+  const seen = async () => JSON.parse((await ask("/api/stream", { headers: key })).text).board.decisions.map(d => [d.id, d.project, d.list.map(x => x.text)]);
+  log([human("A"), says("To decide:\n- One?\n- Two?")], true);
+  c.tick();
+  assert.deepEqual(await seen(), [["local_1", c.book.project("local_1"), ["One?", "Two?"]]]);
+  assert.equal((await act({ type: "settle", id: "local_1", text: "One?" })).status, 200);
+  assert.equal((await act({ type: "settle", id: "local_1", text: "One?" })).status, 400);
+  assert.deepEqual((await seen())[0][2], ["Two?"]);
+  assert.equal(new Config(paths.config).data.decisions.local_1.length, 2);
+  log([says("To decide: nothing")], true);
+  c.tick();
+  assert.deepEqual([await seen(), c.config.data.decisions, c.config.data.settled], [[], {}, {}]);
+  log([says("To decide:\n- One?")], true);
+  c.tick();
+  assert.deepEqual((await seen())[0][2], ["One?"]);
+});
+test("the rules are added on request and follow the language", async t => {
+  const { act, paths } = await central(t), file = `${paths.claude}/CLAUDE.md`;
+  t.after(() => setLang("en"));
+  await act({ type: "language", lang: "en" });
+  assert.equal(fs.existsSync(file), false);
+  await act({ type: "rules", on: true });
+  assert.match(fs.readFileSync(file, "utf8"), /To decide:/);
+  await act({ type: "language", lang: "es" });
+  assert.match(fs.readFileSync(file, "utf8"), /Por decidir:/);
+  await act({ type: "rules", on: false });
+  assert.equal(fs.existsSync(file), false);
 });

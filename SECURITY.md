@@ -20,6 +20,10 @@ Please **don't open a public issue**. Use [private vulnerability reporting](http
 
 **The bridge**, if you turn on *Answer from Faro*, is a `PermissionRequest` hook in `~/.claude/settings.json`. Settings shows it before adding it. If anything fails it says nothing, and Claude's own prompt decides.
 
+**The rules**, if you turn on *List what is left to decide*, are a block of text in `~/.claude/CLAUDE.md`. Settings shows it before adding it, and turning it off leaves the file as it was. While it is on, an update of Faro can bring a new wording: it replaces its own block, between its two marks, and nothing else in the file. The lists your agents write are kept in Faro's own settings file, which only your user can read, and are not sent to the phone page.
+
+**Your own sounds** are read from a single folder in Faro's data, by name and only if they are audio files. They need the key, like everything else.
+
 **The phone page** is off by default. It goes over HTTP, **unencrypted**, so it only shows things: no commands, no paths, no file lists and none of what you asked for. It needs the key in the QR code and turns itself off on another network. Use it at home, not on shared networks.
 
 ## What it does not protect you from

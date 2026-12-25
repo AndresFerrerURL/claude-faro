@@ -62,6 +62,8 @@ export function did(name, input) {
     case "SendUserFile": return t("Sends you a file");
     case "ToolSearch": case "TodoWrite": case "TaskCreate": case "TaskUpdate": case "TaskGet": case "TaskList": return null;
   }
+  if (name === "SendMessage" || name.endsWith("__send_message")) return t("Writes to another chat");
+  if (name.endsWith("__start_session")) return t("Starts a chat: {0}", text(input.title, t("a task")));
   if (/browser/i.test(name) || name.includes("chrome")) return t("Uses the browser");
   if (name.includes("Simulator")) return t("Uses the simulator");
   return t("Uses {0}", name.split("__").at(-1).replaceAll("_", " "));

@@ -46,18 +46,35 @@ faro
 | `faro stop` | Lo para |
 | `faro serve` | Lo deja en marcha en esta ventana, para ver los errores |
 
-Para quitarlo: apaga *Responder desde Faro* y *Abrir al iniciar sesión* en Ajustes, y luego `faro stop` y `npm uninstall -g claude-faro`.
+Para actualizarlo, repite esas dos líneas después de `faro stop`. La primera vez que abras una versión nueva, Faro te cuenta qué trae; nada nuevo se enciende solo.
+
+Para quitarlo: apaga *Responder desde Faro*, *Reunir lo que queda por decidir* y *Abrir al iniciar sesión* en Ajustes, y luego `faro stop` y `npm uninstall -g claude-faro`.
 
 ## Qué tiene
 
 - **Te necesitan**: las preguntas y permisos de todas las sesiones, en un solo sitio.
+- **Por decidir**: todo lo que tus agentes han dejado para que lo decidas tú, por proyecto y con lo que bloquea algo arriba. Enciende *Reunir lo que queda por decidir* en Ajustes y te lo irán apuntando *(apagado de serie)*. Añade un bloque de texto a tu `~/.claude/CLAUDE.md`, que lee cada chat nuevo. Lo ves antes de añadirlo, y al apagarlo se quita.
 - **En directo**: una tarjeta por sesión con su paso actual, su ritmo en la última media hora y sus subagentes en marcha.
 - **Archivos editados**, agrupados por conversación. Al pulsar uno se abre en VS Code.
 - **Límite del plan y consumo**: cuánto llevas gastado de las 5 horas y de la semana, y en qué proyecto.
 - **Cronología** de cuándo trabajó, esperó y terminó cada sesión.
 - **Responder desde Faro** *(apagado de serie)*: aprueba permisos y contesta preguntas con opciones sin cambiar de ventana.
 
-Oculta las secciones que no te interesen; con clic derecho en el icono de Panel las recuperas. Faro recuerda cómo lo dejaste todo.
+Arrastra las líneas entre secciones para cambiarles el tamaño. Oculta las que no te interesen; con clic derecho en el icono de Panel las recuperas. Faro recuerda cómo lo dejaste todo.
+
+### Un chat que dirige a otros
+
+Cuando un chat lanza otros, Status lo pone en el centro y a sus chats alrededor, cada uno con sus subagentes. Sale como trabajando hasta que termina el último, y los mensajes entre ellos viajan por los cables.
+
+Si solo hablas con ese chat, díselo a Faro: con clic derecho sobre él, o al abrirlo, elige *Solo hablo con este chat* *(apagado de serie, y distinto para cada uno)*. Lo que los demás pregunten o terminen va entonces a él y no te reclama a ti. Si pasa un rato y no ha recogido una pregunta, Faro te la trae desde el chat que dirige, para que no se pierda nada. Los permisos, y las preguntas que dejan parado a un chat, te siguen llegando directamente, porque solo puedes contestarlos tú.
+
+Faro no cambia lo que hacen tus chats, solo cómo los ves. Dile al que dirige que solo quieres hablar con él. Con *Reunir lo que queda por decidir* encendido, además sabe que le toca reunir las decisiones de los demás.
+
+### También se oye
+
+En Status cada cosa tiene su sonido: escribir, ejecutar un comando, leer, un mensaje que sale y que llega, un chat que termina o que te necesita. Cada chat tiene su tono y suena desde el lado del mapa en el que está. En las demás páginas solo oyes cuando uno termina o te necesita. Cada sonido va con su movimiento: el impulso por el cable, la carta, el anillo alrededor de la caja. En Ajustes puedes escuchar cada uno, cambiarle el volumen o apagarlo.
+
+Para poner los tuyos, deja archivos en `~/Library/Application Support/Faro/sounds` con estos nombres, en `.mp3`, `.m4a`, `.wav` u `.ogg`, y recarga la página: `write`, `run`, `look`, `start`, `launch`, `agentDone`, `send`, `arrive`, `done`, `need`, `error`.
 
 ### En el móvil, por casa
 

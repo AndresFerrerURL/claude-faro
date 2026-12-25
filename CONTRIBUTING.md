@@ -20,6 +20,9 @@ The demo lives in a temporary folder and never touches your sessions or settings
 | `npm run demo -- --lang=es` | Starts in that language |
 | `npm run demo -- --setup` | Shows the first-time setup |
 | `npm run demo -- --phone` | Also serves the phone page, on this computer |
+| `npm run demo -- --crew` | One chat that starts others, and the messages between them |
+| `npm run demo -- --many` | The same with a lot going on, to check that nothing overlaps |
+| `npm run demo -- --news` | Shows the notice that comes after an update |
 | `npm run demo -- --port=5000` | Uses another port |
 
 To run your copy with your real sessions, without touching the settings of an installed Faro:
@@ -40,10 +43,15 @@ A small program, the *central*, reads Claude's files every two seconds and serve
 | `src/phone.js` | The phone page, and what is sent to it |
 | `src/requests.js`, `src/bridge.js` | Permissions and questions answered from Faro |
 | `src/claude-settings.js` | Adds and removes the bridge in the Claude Code settings |
+| `src/decisions.js`, `src/rules.js` | Read the “To decide” lists, and ask for them in your `CLAUDE.md` |
+| `src/crew.js` | Which chat started which, who writes to whom, and who is waiting for the rest |
+| `src/sounds.js` | Your own sounds, if you have any |
 | `src/touched.js` | Works out which files a command changed |
 | `src/plan.js` | Plan limits, asked to the `claude` command |
 | `src/system.js` | Whatever depends on the operating system |
 | `web/central.js`, `web/status.js` | The full page, and the map with the cables |
+| `web/events.js`, `web/sound.js` | What has happened between one reading and the next, and what it sounds like |
+| `web/sizes.js` | The lines of the Panel you can drag |
 | `web/common.js`, `web/base.css` | What the full page and the phone page share |
 | `web/i18n.js`, `web/es.js` | Languages |
 
@@ -78,6 +86,7 @@ A few things we would like to keep:
 - **No dependencies.** It is a tool that reads your sessions: anyone should be able to check all of it.
 - **Nothing leaves the computer.** No telemetry and no calls to other servers.
 - **When in doubt, approve nothing.** Any failure in the bridge has to end in Claude's own prompt.
+- **No sounds you cannot give away.** The ones in the repository are made by the code. Files from a sound library, even a paid one, stay in your own `sounds` folder.
 - **Never put real sessions in an issue, a test or a screenshot.** Use the demo.
 
 By contributing, you agree that your work is published under the [MIT license](LICENSE), and to follow the [code of conduct](CODE_OF_CONDUCT.md).

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { t } from "../web/i18n.js";
 import { clean, modelName, short } from "./text.js";
+import { link } from "./crew.js";
 import { projectName } from "./projects.js";
 import { Transcript } from "./transcript.js";
 import { Mailbox, detail, questions, title } from "./requests.js";
@@ -43,13 +44,13 @@ export class Reader {
     this.mailbox = new Mailbox(paths.requests);
   }
 
-  /** `hidden`, `parked` and `removed`: session id → the stamp it had when you marked it as seen, parked it or removed it. */
-  board({ hidden = {}, parked = {}, removed = {}, now = Date.now() } = {}) {
+  /** `hidden`, `parked` and `removed`: session id → the stamp it had when you marked it as seen, parked it or removed it. `decisions`: what each one had left to decide, for those too old to be read again. `solo`: the chats in charge that are the only ones you talk to. */
+  board({ hidden = {}, parked = {}, removed = {}, decisions = {}, solo = {}, now = Date.now() } = {}) {
     const live = this.#live(), byHost = new Map();
     for (const l of live) if (l.host && !(byHost.get(l.host)?.since > l.since)) byHost.set(l.host, l);
     const requests = new Map();
     for (const r of this.mailbox.pending(this.isAlive)) if (!requests.has(r.session)) requests.set(r.session, r);
-    const context = { requests, hidden, parked, removed, now };
+    const context = { requests, hidden, parked, removed, decisions, now };
 
     const cards = this.#sessions().filter(s => !s.archived).map(s => this.#card(s, byHost.get(s.id), context));
     const known = new Set(cards.map(c => c.id));
@@ -59,10 +60,10 @@ export class Reader {
       cards.push(this.#card(s, l, context));
     }
     const rank = c => c.need ? priority[c.need.kind] : 9;
-    return cards.sort((a, b) => rank(a) - rank(b) || (a.state === "need" ? a.since - b.since : b.since - a.since));
+    return link(cards, { solo, hidden, now }).sort((a, b) => rank(a) - rank(b) || (a.state === "need" ? a.since - b.since : b.since - a.since));
   }
 
-  #card(s, live, { requests, hidden, parked, removed, now }) {
+  #card(s, live, { requests, hidden, parked, removed, decisions, now }) {
     const fresh = now - s.lastActivity < FRESH, cli = live?.cli ?? s.cli;
     const folder = cli && (live || fresh) ? this.#folder(cli) : null;
     let script;
@@ -106,6 +107,8 @@ export class Reader {
       place: projectName(s.cwd) ?? script?.place ?? null,
       request: mine && request ? { id: request.id, questions: questions(request), detail: detail(request) } : null,
       replies: mine ? script?.replies ?? [] : [],
+      boss: s.boss ?? null, waits: s.waits === true, called: s.called ?? null, sent: script?.sent ?? [], last: script?.lastEventAt ?? 0,
+      decisions: script?.decisions ?? decisions[s.id] ?? [],
       local: /^local_[\w-]+$/.test(s.id),
       remote: /^session_\w+$/.test(live?.remote ?? "") ? `https://claude.ai/code/${live.remote}` : null
     };
@@ -141,6 +144,8 @@ export class Reader {
       const session = {
         id: j.sessionId, cli: str(j.cliSessionId), title: str(j.title), cwd: str(j.cwd) ?? "", archived: j.isArchived === true,
         lastActivity: num(j.lastActivityAt), lastFocused: num(j.lastFocusedAt), turnEdge: num(j.lastTurnEdgeAt ?? j.lastActivityAt), created: num(j.createdAt), model: str(j.model), effort: str(j.effort), turns: num(j.completedTurns),
+        // A copy you made of a chat is not something it started.
+        boss: j.spawnedFrom?.userFork ? null : str(j.spawnedFrom?.sessionId), waits: j.spawnedFrom?.wakeParent === true, called: str(j.spawnedFrom?.name),
         detail: str(summary?.status_detail) && clean(summary.status_detail),
         needsAction: summary?.status_category === "blocked" && action ? action : null
       };

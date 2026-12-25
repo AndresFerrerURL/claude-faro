@@ -48,7 +48,9 @@ faro
 | `faro stop` | Stops it |
 | `faro serve` | Keeps it running in this window, to see errors |
 
-To remove it: turn off *Answer from Faro* and *Start at login* in Settings, then `faro stop` and `npm uninstall -g claude-faro`.
+To update, run the same two lines again after `faro stop`. The first time you open a new version, Faro tells you what is new; nothing new turns itself on.
+
+To remove it: turn off *Answer from Faro*, *List what is left to decide* and *Start at login* in Settings, then `faro stop` and `npm uninstall -g claude-faro`.
 
 ## What you get
 
@@ -57,11 +59,12 @@ To remove it: turn off *Answer from Faro* and *Start at login* in Settings, then
 ![The Panel: what needs you, plan limits and usage on the left, live sessions in the centre, edited files on the right](docs/panel-light.png)
 
 - **Needs attention**: questions and permissions from every session, in one place.
+- **To decide**: everything your agents have left for you to decide, by project, with what holds something up first. Turn on *List what is left to decide* in Settings and they will write it down for you *(off by default)*. It adds a block of text to your `~/.claude/CLAUDE.md`, which every new chat reads. You see it before it is added, and turning it off takes it away.
 - **Live**: one card per session, with its current step, its rhythm over the last half hour and its running subagents.
 - **Edited files**, grouped by conversation. Click one to open it in VS Code.
 - **Plan limits and usage**: how much of your 5-hour and weekly limits is gone, and which project spent it.
 
-Hide the sections you don't care about. Right-click the Panel icon to bring them back. Faro remembers how you left everything.
+Drag the lines between sections to resize them. Hide the sections you don't care about. Right-click the Panel icon to bring them back. Faro remembers how you left everything.
 
 ### One colour per state
 
@@ -74,6 +77,20 @@ Hide the sections you don't care about. Right-click the Panel icon to bring them
 | ⚪ Grey | A subagent that has gone quiet |
 
 The icon also moves differently depending on what the agent is doing: writing, running a command, reading, or waiting for its subagents.
+
+### One chat in charge of others
+
+When a chat starts others, Status puts it in the middle and its chats around it, each with its subagents. It shows as working until the last one finishes, and the messages between them travel along the cables.
+
+If that chat is the only one you talk to, say so: right-click it, or open it, and choose *I only talk to this chat* *(off by default, and separate for each one)*. What the others ask or finish then goes to it instead of claiming you. If it hasn't picked a question up after a while, Faro brings it to you from the chat in charge, so nothing is lost. Permissions, and questions that hold a chat up, still reach you directly, because only you can answer those.
+
+Faro can't change what your chats do, only how you see them. Tell the chat in charge that you only want to talk to it. With *List what is left to decide* turned on, it also knows it has to gather the decisions of the others.
+
+### You can hear it
+
+In Status everything has its own sound: writing, running a command, reading, a message leaving and arriving, a chat finishing or needing you. Each chat has its own pitch, and sounds from the side of the map it is on. On the other pages you only hear when one finishes or needs you. Each sound comes with its movement: the pulse along the cable, the letter, the ring around the box. In Settings you can listen to each one, change its volume or turn it off.
+
+To use your own, leave files in `~/Library/Application Support/Faro/sounds` with these names, as `.mp3`, `.m4a`, `.wav` or `.ogg`, and reload the page: `write`, `run`, `look`, `start`, `launch`, `agentDone`, `send`, `arrive`, `done`, `need`, `error`.
 
 ### Every session, in detail
 

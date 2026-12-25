@@ -1,7 +1,7 @@
 // How you leave Faro: the page, the open chat, the hidden sections… The central keeps it, so it is the same in any browser.
 // This browser has a copy, to start without waiting.
 
-const NAMES = ["view", "chat", "hours", "hidden", "folded", "unfolded", "sounds", "places"];
+const NAMES = ["view", "chat", "hours", "hidden", "folded", "unfolded", "sounds", "ear", "volume", "levels", "sizes", "places"];
 // Names from before 1.0. Some versions went on writing them, so what they hold is the latest.
 for (const [old, name] of Object.entries({ vista: "view", horas: "hours", ocultos: "hidden", sonidos: "sounds", sitios: "places" })) {
   const value = localStorage.getItem(old);

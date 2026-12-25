@@ -1,6 +1,8 @@
 import { LANGS, getLang, setLang, t, translatePage } from "./i18n.js";
 import { $, age, ago, amount, bar, clock as time, count, drawWheel, el, icon, lane, legend, limitRows, live, pulse, status, steps, tick, tightest, wants } from "./common.js";
 import { flush, recall, remember, restore } from "./memory.js";
+import { audible, changes, small } from "./events.js";
+import { resizable } from "./sizes.js";
 import { sound, voice } from "./sound.js";
 import { statusMap } from "./status.js";
 
@@ -10,7 +12,7 @@ if (location.hash.length > 30) {
   history.replaceState(null, "", location.pathname + location.search);
 }
 const key = localStorage.getItem("faro"), query = new URLSearchParams(location.search), alone = query.get("session");
-const PARTS = { needs: "Needs attention", done: "Finished, not seen", plan: "Plan limits", usage: "Usage", wall: "Live", files: "Edited files" };
+const PARTS = { needs: "Needs attention", decide: "To decide", done: "Finished, not seen", plan: "Plan limits", usage: "Usage", wall: "Live", files: "Edited files" };
 const VIEWS = ["panel", "status", "timeline", "parked", "settings", "about"];
 let board = null, now = 0, hours = 3, selected = alone, agent = null, map = null, pip = null, composing = false;
 let view = alone ? "session" : VIEWS.find(v => v === query.get("view")) ?? "panel";
@@ -29,6 +31,20 @@ function resume() {
 }
 const sendPrefs = prefs => fetch("/api/act", { method: "POST", keepalive: true, headers: { "content-type": "application/json", "x-faro-key": key }, body: JSON.stringify({ type: "prefs", prefs }) }).then(r => r.ok, () => false);
 const answered = new Set(), drafts = new Map(), badge = el("span", "badge");
+
+/** Once after each update: what there is that is off until you want it. */
+function news() {
+  const { news: some, rules } = board.settings, old = document.querySelector(".news");
+  if (!some || alone) return old?.remove();
+  if (old) return;
+  const close = () => { act("news"); box.remove(); }, more = el("a", "link", t("What's new"));
+  more.href = `${board.about.repo}/blob/main/CHANGELOG.md`;
+  more.target = "_blank";
+  more.rel = "noopener";
+  const box = el("aside", "news", el("b", "", t("Faro has been updated to {0}", board.about.version)), !rules && el("p", "", t("New, and off until you want it: your agents can list what they leave for you to decide. It adds a block to your CLAUDE.md, which you can read first in Settings.")),
+    el("div", "actions", button(t("See Settings"), "main", () => { close(); go("settings", null); }), more, button(t("Close"), "", close)));
+  document.body.append(box);
+}
 
 // Talking to the central
 
@@ -91,8 +107,9 @@ function receive(message) {
     return;
   }
   now = message.now;
-  const first = !board;
+  const first = !board, events = changes(board, message.board);
   board = message.board;
+  sound.use(board.settings.sounds, async name => { const r = await fetch(`/api/sound/${name}`, { headers: { "x-faro-key": key } }); if (!r.ok) throw new Error(); return r.arrayBuffer(); });
   if (first) { restore(message.prefs, sendPrefs); resume(); } else flush();
   if (first && !board.settings.ready && !alone) view = "settings";
   const { lang } = board.settings;
@@ -100,7 +117,27 @@ function receive(message) {
   if (first && !lang) act("language", { lang: getLang() });
   else if (lang && lang !== getLang()) { setLang(lang); translatePage(); fold(recall("folded", false)); mounted = ""; }
   draw();
+  news();
+  happen(events);
   if (first && view === "status" && selected) map.show(agent ? `${selected}/${agent}` : selected);
+}
+
+/** Each chat has its own pitch, so that you end up telling them apart by ear. */
+const PITCH = [1, 1.122, 0.891, 1.189, 0.944, 1.06];
+const pitchOf = id => PITCH[Math.max(0, cards().map(s => s.id).sort().indexOf(id.split("/")[0])) % PITCH.length];
+/** Moves the map and makes it sound. It all arrives at once, every two seconds: here it is spread out, as it happened. */
+function happen(events) {
+  const inMap = view === "status" && map;
+  // Outside Status you only hear what is for you. Separate windows are silent: the main one already tells you.
+  const heard = new Set(alone ? [] : audible(events).filter(e => inMap || e.kind === "need" || e.kind === "done"));
+  // What you hear goes one by one, each thing with its movement. What you don't, moves in between.
+  let turn = 0;
+  for (const e of events.slice(0, 40)) setTimeout(() => {
+    const tell = (name, id) => { if (heard.has(e)) sound.tell(name, { pan: inMap ? map.panOf(id) : 0, tune: pitchOf(id) }); };
+    if (e.kind !== "message") { if (inMap) map.react(e); return tell(e.kind, e.id); }
+    tell("send", e.id);
+    if (inMap) map.deliver(e.id, e.to, () => tell("arrive", e.to));
+  }, heard.has(e) || !small(e) ? Math.min(turn++ * 190, 1800) : Math.random() * 1800);
 }
 
 // Parts
@@ -247,13 +284,18 @@ function pane(s) {
     s.state === "need" ? view === "panel" && !hidden.has("needs") ? el("div", "waits", wants(s)) : el("div", "ask", el("b", "", wants(s))) : el("div", "now", el("p", "", s.now), bar(s)),
     s.state === "work" && pulse(s.beats),
     helpers.length > 0 && el("ul", "helpers", helpers.slice(0, 4).map(a => el("li", "", live(a), el("span", "cut", a.name))), helpers.length > 4 && el("li", "soft", t("and {0} more", helpers.length - 4))),
-    el("div", "foot", [projectOf(s.id), s.model, s.context > 0 && t("{0} context", amount(s.context)), many(s.errors, "error", "errors")].filter(Boolean).map(t => el("span", "", t))));
+    el("div", "foot", [find(s.boss) && `↳ ${find(s.boss).title}`, projectOf(s.id), s.model, s.context > 0 && t("{0} context", amount(s.context)), many(s.errors, "error", "errors"), s.decisions.length > 0 && t("{0} to decide", s.decisions.length)].filter(Boolean).map(t => el("span", "", t))));
   b.dataset.key = b.dataset.pane = b.dataset.chat = s.id;
   return b;
 }
-const paneSign = s => [s.id, s.title, s.local, s.state, s.doing, s.need?.text, s.now, s.steps, s.beats, s.model, s.context, s.edited, s.errors, s.agents.filter(a => a.state === "running").map(a => [a.name, a.doing]), projectOf(s.id)];
+const paneSign = s => [s.id, s.title, s.local, s.state, s.doing, s.need?.text, s.now, s.steps, s.beats, s.model, s.context, s.edited, s.errors, s.decisions.length, find(s.boss)?.title, s.agents.filter(a => a.state === "running").map(a => [a.name, a.doing]), projectOf(s.id)];
 /** What is running, what is waiting for you and what finished recently. The rest is in Parked. */
-const active = () => cards().filter(s => s.state !== "idle" || s.recent), asleep = () => cards().filter(s => s.state === "idle" && !s.recent);
+const active = () => together(cards().filter(s => s.state !== "idle" || s.recent)), asleep = () => cards().filter(s => s.state === "idle" && !s.recent);
+/** Whoever starts other chats goes first and its chats right after. */
+function together(list) {
+  const here = new Set(list.map(s => s.id)), family = s => [s, ...list.filter(c => c.boss === s.id).flatMap(family)];
+  return list.filter(s => !here.has(s.boss)).flatMap(family);
+}
 function fillWall(minute, list) {
   fill("wall", [minute, list.map(paneSign)], () => list.length ? list.map(pane) : el("p", "empty", cards().length ? t("Nothing running right now.") : t("No recent sessions. When you start one in Claude, it will show up here.")));
 }
@@ -262,12 +304,13 @@ const views = {
   panel: {
     mount() {
       const columns = [
-        ["minmax(280px, 9.2fr)", part("needs", null, "wide"), part("done", null, "fit"), part("plan", null, "fit"), part("usage")],
-        ["minmax(0, 24fr)", part("wall", [tool("modules", t("Choose what to show"), e => { const at = e.currentTarget.getBoundingClientRect(); choose(at.left, at.bottom + 5); }), tool("grow", t("Open Status"), () => go("status", null))])],
-        ["minmax(250px, 8.4fr)", part("files")]
-      ].map(([width, ...parts]) => [width, parts.filter(Boolean)]).filter(([, parts]) => parts.length);
-      const panel = el("div", "panel", columns.map(([, parts]) => el("div", "stack", parts)));
-      panel.style.gridTemplateColumns = columns.map(([width]) => width).join(" ");
+        ["minmax(280px, 9.2fr)", "needs", part("needs", null, "wide"), part("decide", null, "some"), part("done", null, "fit"), part("plan", null, "fit"), part("usage")],
+        ["minmax(0, 24fr)", "wall", part("wall", [tool("modules", t("Choose what to show"), e => { const at = e.currentTarget.getBoundingClientRect(); choose(at.left, at.bottom + 5); }), tool("grow", t("Open Status"), () => go("status", null))])],
+        ["minmax(250px, 8.4fr)", "files", part("files")]
+      ].map(([width, name, ...parts]) => [width, name, parts.filter(Boolean)]).filter(([, , parts]) => parts.length);
+      const panel = el("div", "panel", columns.map(([, name, parts]) => { const box = el("div", "stack", parts); box.dataset.column = name; return box; }));
+      refit = resizable(panel, columns.map(([width]) => width), () => sound.play("plug"));
+      refit();
       if (!columns.length) panel.append(el("div", "empty", el("p", "", t("You have hidden every section of the Panel.")), button(t("Choose what to show"), "main", e => { const at = e.currentTarget.getBoundingClientRect(); choose(at.left, at.bottom + 5); })));
       return panel;
     },
@@ -285,8 +328,11 @@ const views = {
           who.onclick = () => focusOn(s.id);
           return el("div", "", who, el("div", "ask", ask(s)));
         })));
-      // With none it takes no room, unless it is alone in its column.
-      if (slots.done) { const box = slots.done.parentNode; box.hidden = !done.length && box.parentNode.childNodes.length > 1; }
+      // With none they take no room, unless they are alone in their column.
+      for (const [name, some] of [["decide", board.decisions.length], ["done", done.length]]) if (slots[name]) { const box = slots[name].parentNode; box.hidden = !some && box.parentNode.querySelectorAll(":scope > .module").length > 1; }
+      refit();
+      fill("decideNote", board.decisions.map(c => c.list.length), () => String(board.decisions.reduce((n, c) => n + c.list.length, 0)));
+      fill("decide", board.decisions, () => board.decisions.length ? undecided(board.decisions) : el("p", "none quiet", t("Nothing pending.")));
       fill("done", [minute, done.map(s => [s.id, s.title])], () => el("div", "needs", !done.length && el("p", "quiet", t("None.")), done.map(s => { const b = el("button", "finished", live(s), el("b", "cut", s.title), el("span", "soft", ago(now, s.since))); b.dataset.chat = s.id; b.onclick = () => focusOn(s.id); return b; })));
       fill("planNote", board.plan.state, () => board.plan.state === "ok" ? t("used so far") : "");
       fill("plan", [minute, board.plan], () => plan(board.plan));
@@ -303,7 +349,7 @@ const views = {
       const tidy = slot("tidy", "span"), full = document.documentElement;
       tidy.append(tool("tidy", t("Tidy up"), () => map.tidy()));
       tidy.hidden = true;
-      return el("div", "stage", map.root, el("div", "corner", tidy, tool("grow", t("Full screen"), () => document.fullscreenElement ? document.exitFullscreen() : full.requestFullscreen())), slot("drawer", "aside", "drawer big"));
+      return el("div", "stage", map.root, el("div", "corner", tidy, ear(), tool("grow", t("Full screen"), () => document.fullscreenElement ? document.exitFullscreen() : full.requestFullscreen())), slot("drawer", "aside", "drawer big"));
     },
     update(minute) {
       const s = find(selected), a = s?.agents.find(x => x.id === agent), box = slots.drawer;
@@ -364,6 +410,24 @@ function usage() {
   el("dl", "facts", projects.slice(0, 5).flatMap(([name, n]) => [el("dt", "cut", name), el("dd", "", amount(n))])));
 }
 
+/** What is left to decide, by project. What holds something up goes first. */
+function undecided(chats) {
+  const all = chats.flatMap(chat => chat.list.map(d => ({ ...d, chat }))).sort((a, b) => !!b.blocks - !!a.blocks);
+  return [...new Set(all.map(d => d.chat.project))].map(name => el("section", "decide", el("h3", "cut", name), all.filter(d => d.chat.project === name).map(d => decision(d, d.chat))));
+}
+function decision({ text, note, blocks }, chat, inside = false) {
+  const from = el("button", "from cut", chat.title), settle = tool("done", t("Already decided"), () => act("settle", { id: chat.id, text }));
+  from.dataset.key = `de ${chat.id} ${text}`;
+  settle.dataset.key = `ya ${chat.id} ${text}`;
+  // Parked ones are not on the map: they open in Claude.
+  from.onclick = () => find(chat.id) ? focusOn(chat.id) : act("open", { id: chat.id });
+  from.disabled = !chat.local && !find(chat.id);
+  const box = el("div", "decision", el("div", "", el("b", "", text), note && el("p", "", note), blocks && el("p", "blocks", t("Holds up: {0}", blocks)), !inside && from), settle);
+  if (!inside) box.dataset.chat = chat.id;
+  return box;
+}
+
+let refit = () => {};
 /** Which sections the Panel shows. It stays open while you choose, and Faro remembers. */
 function choose(x, y, from) {
   const box = el("div", "menu"), build = key => {
@@ -395,7 +459,7 @@ function float(box, x, y) {
 
 /** The right-click menu, the same in the Panel, in Status and in Parked. */
 function menu(s, x, y) {
-  const mark = { id: s.id, stamp: s.stamp }, item = (text, name, action) => {
+  const boss = leader(s), mark = { id: s.id, stamp: s.stamp }, item = (text, name, action) => {
     const b = el("button", "", icon(name), text);
     b.setAttribute("role", "menuitem");
     b.onclick = () => { box.hidePopover(); action(); };
@@ -406,6 +470,7 @@ function menu(s, x, y) {
     (s.state === "done" || s.recent) && closes(item(t("Remove from here"), "close", () => { act("remove", mark); toast(t("Removed. It is still in Parked if you want it back.")); })),
     s.removed && item(t("Show again"), "back", () => act("restore", mark)),
     s.state === "idle" && closes(item(t("Park"), "parked", () => act("park", mark))),
+    boss && item(boss.solo ? t("Let its chats ask me too") : t("I only talk to “{0}”", boss.title), boss.solo ? "status" : "chat", () => through(boss, !boss.solo)),
     item(t("Open in its own window"), "detach", () => detach(s)));
   asMenu(box, s.title, x, y);
 }
@@ -434,6 +499,10 @@ addEventListener("contextmenu", e => {
   if (on.dataset.view) choose(at.right + 6, at.top); else choose(x, y, on.dataset.part);
 });
 
+/** The chat in charge that this one belongs to, itself included. */
+const leader = s => cards().some(c => c.boss === s.id) ? s : find(s.boss);
+const through = (boss, on) => { act("solo", { id: boss.id, on }); toast(on ? t("From now on, what its chats ask goes to “{0}”.", boss.title) : t("Its chats can ask you again.")); };
+
 // One session, in detail
 
 function session(s, minute, inMap) {
@@ -446,19 +515,30 @@ function session(s, minute, inMap) {
     live(s), el("p", "cut", el("b", "", s.title), " ", el("span", "soft", project)),
     tool("detach", t("Open this session in its own window"), () => detach(s)),
     inMap && closes(tool("close", t("Close"), () => go("status", null)))]);
-  fill("main", [minute, s.id, s.stamp, s.state, s.now, s.steps, s.request, answered.has(s.request?.id)], () => [
+  fill("main", [minute, s.id, s.stamp, s.state, s.now, s.steps, s.request, s.decisions, answered.has(s.request?.id)], () => [
     s.state === "need" ? el("div", "ask", ask(s)) : [el("h2", "", s.now), bar(s), status(s, now)],
-    el("div", "actions", s.state !== "need" && (s.local ? talk(s, "main") : el("p", "hint", t("It is in your terminal."))), dismiss(s))]);
+    el("div", "actions", s.state !== "need" && (s.local ? talk(s, "main") : el("p", "hint", t("It is in your terminal."))), dismiss(s)),
+    s.decisions.length > 0 && el("section", "decide", el("h3", "", t("To decide")), s.decisions.map(d => decision(d, s, true)))]);
   fill("bigLog", [s.id, s.log, s.files], () => work(s));
-  fill("side", [minute, s.id, s.steps, s.agents, s.asked, s.spans, s.model, s.effort, s.context, s.turns, s.edited, s.errors, project, board.names], () => {
+  const crew = cards().filter(c => c.boss === s.id);
+  fill("side", [minute, s.id, s.boss, s.solo, crew.map(c => [c.id, c.title, c.state]), s.steps, s.agents, s.asked, s.spans, s.model, s.effort, s.context, s.turns, s.edited, s.errors, project, board.names], () => {
     const facts = [[t("Model"), s.model && `${s.model}${effort[s.effort] ? `, ${t(effort[s.effort])}` : ""}`], [t("Context"), s.context && amount(s.context)], [t("Turns"), s.turns], [t("Edited files"), s.edited], [t("Errors"), s.errors]];
-    return [s.steps.length > 0 && [el("h3", "", t("Steps")), steps(s)],
+    const boss = find(s.boss), up = boss && el("button", "link", boss.title);
+    if (up) up.onclick = () => focusOn(boss.id);
+    return [up && [el("h3", "", t("Launched by")), up], s.steps.length > 0 && [el("h3", "", t("Steps")), steps(s)],
+      crew.length > 0 && [el("h3", "", t("Chats it started")), el("div", "agents", crew.map(c => { const b = el("button", "", el("span", "", c.title), el("span", "", { work: t("Working"), need: t("Needs you") }[c.state] ?? t("Finished"))); b.onclick = () => focusOn(c.id); return b; })), only(s)],
       s.agents.length > 0 && [el("h3", "", t("Subagents")), el("div", "agents", s.agents.map(a => { const b = el("button", "", el("span", "", a.name), el("span", "", { running: ago(now, a.started), finished: t("Finished"), quiet: t("Quiet") }[a.state])); b.onclick = () => focusOn(s.id, a.id); return b; }))],
       el("h3", "", t("Details")), el("dl", "facts", facts.filter(f => f[1]).flatMap(([name, value]) => [el("dt", "", name), el("dd", "", String(value))])),
       s.spans.length > 0 && [el("h3", "", t("Last 3 hours")), lane(s, now, 3)],
       s.asked && [el("h3", "", t("You asked")), el("p", "asked", s.asked)],
       el("h3", "", t("Project")), projectPicker(s, project)];
   });
+}
+/** For when you have asked a chat to be the only one you deal with. */
+function only(s) {
+  const input = toggle(t("I only talk to this chat"), s.solo);
+  input.onchange = () => through(s, input.checked);
+  return el("label", "only", el("span", "", el("b", "", t("I only talk to this chat")), el("span", "", t("What its chats ask or finish goes to it and does not claim you. Permissions still do: only you can give those."))), input);
 }
 /** A subagent: you cannot answer it, only look. */
 function helper(a, s, minute) {
@@ -506,7 +586,9 @@ async function open(s) { if (await act("open", { id: s.id }) && s.state === "don
 
 function ask(s) {
   const there = s.local ? talk(s, s.request ? "" : "main") : el("p", "hint", t("Answer it in your terminal."));
-  return [el("b", "", wants(s)), s.request ? request(s, there) : el("div", "actions", there)];
+  const boss = s.need.kind === "followUp" && find(s.boss), pass = boss && button(t("Leave it to “{0}”", boss.title), "pass", () => through(boss, true));
+  if (pass) { pass.title = t("You will only talk to “{0}”, and it will bring you what its chats ask.", boss.title); pass.dataset.key = `pasa ${s.id}`; }
+  return [el("b", "", wants(s)), s.request ? request(s, there) : el("div", "actions", there, pass)];
 }
 /** Keeps a click meant for something else from approving what has just appeared. */
 const seenAt = new Map();
@@ -718,9 +800,61 @@ function languages() {
     return b;
   }));
 }
+/** Silences your sessions, or lets them be heard. */
+function ear() {
+  const b = tool("loud", "", () => { sound.listen(!sound.ear); paint(); if (sound.ear) sound.tell("arrive"); }), paint = () => {
+    const name = sound.ear ? t("Silence your sessions") : t("Hear your sessions");
+    b.replaceChildren(icon(sound.ear ? "loud" : "mute"));
+    b.title = name;
+    b.setAttribute("aria-label", name);
+  };
+  b.classList.add("mute");
+  paint();
+  return b;
+}
+const HEARD = { write: "Writing", run: "Running a command", look: "Reading or searching", launch: "Launches a subagent", agentDone: "A subagent finishes", start: "A chat starts", send: "Sends a message", arrive: "The message arrives", done: "A chat finishes", need: "Needs you", error: "Something fails" };
+function slider(key, label, value, change, hear) {
+  const input = el("input");
+  Object.assign(input, { type: "range", min: 0, max: 100, value, oninput: () => change(Number(input.value)), onchange: hear });
+  input.dataset.key = key;
+  input.setAttribute("aria-label", label);
+  return input;
+}
+/** One sound: click its name to hear it, slide it to change how loud it is, or turn it off. */
+function level(name) {
+  const text = t(HEARD[name]), hear = () => sound.tell(name, { test: true }), play = button(text, "sample", hear);
+  const set = value => { sound.setLevel(name, value); paint(); }, bar = slider(`nivel ${name}`, t("Volume of “{0}”", text), sound.level(name), set, hear);
+  let before = 50;
+  const off = tool("loud", "", () => { const now = sound.level(name); if (now) before = now; set(now ? 0 : before); if (!now) hear(); });
+  off.classList.add("mute");
+  off.dataset.key = `calla ${name}`;
+  play.dataset.key = `son ${name}`;
+  const paint = () => {
+    const on = sound.level(name) > 0, label = on ? t("Turn off “{0}”", text) : t("Turn on “{0}”", text);
+    bar.value = sound.level(name);
+    off.replaceChildren(icon(on ? "loud" : "mute"));
+    off.title = label;
+    off.setAttribute("aria-label", label);
+    row.classList.toggle("off", !on);
+  };
+  const row = el("div", "level", play, bar, off);
+  paint();
+  return row;
+}
+function earSettings() {
+  const reset = button(t("Put them back as they came"), "", () => { remember("levels", recall("levels", []).filter(([name]) => name === "click")); redraw("page"); });
+  reset.dataset.key = "niveles";
+  return el("div", "ear", el("label", "", t("Volume"), slider("volume", t("Volume"), sound.volume, v => sound.turn(v), () => sound.tell("arrive", { test: true }))),
+    el("p", "", t("Each one has its own volume. Click its name to hear it, or the speaker to turn it off.")), el("div", "levels", Object.keys(HEARD).map(level)), el("div", "actions", reset));
+}
+function earSwitch() {
+  const input = toggle(t("Hear your sessions"), sound.ear);
+  input.onchange = () => { sound.listen(input.checked); redraw("page"); };
+  return input;
+}
 function soundSwitch() {
   const input = toggle(t("Sounds"), sound.on);
-  input.onchange = () => sound.set(input.checked);
+  input.onchange = () => { sound.set(input.checked); redraw("page"); };
   return input;
 }
 function settings() {
@@ -729,10 +863,13 @@ function settings() {
   return el("div", "sheet", el("h2", "", s.ready ? t("Settings") : t("Set up Faro")), !s.ready && el("p", "", t("Everything here is optional, and you can change it later in Settings.")),
     setting(t("Language"), t("The language of Faro. What Claude writes stays as it is."), languages()),
     setting(t("Notifications"), notify === "denied" ? t("They are blocked for this page. Change that in the browser permissions, to the left of the address.") : t("Tells you when a session needs you. If no Faro window is open, the system shows the notification."), alerts),
-    setting(t("Sounds"), t("A soft tap when you click."), soundSwitch()),
+    setting(t("Sounds"), t("A soft tap when you click."), soundSwitch(), sound.on && el("div", "ear", el("label", "", t("Volume"), slider("clics", t("Volume of the clicks"), sound.level("click"), v => sound.setLevel("click", v), () => sound.play("tap"))))),
+    setting(t("Hear your sessions"), t("In Status, everything they do has its own sound, and each chat its own pitch. On the other pages you only hear when one finishes or needs you."), earSwitch(), sound.ear && earSettings()),
     s.autostart !== null && setting(t("Start at login"), t("Faro starts with your computer, without opening any window."), toggle(t("Start at login"), s.autostart, "autostart")),
     setting(t("Answer from Faro"), t("Permissions and multiple-choice questions, without going to Claude. Adds a block to your Claude Code settings; turning it off removes it."), toggle(t("Answer from Faro"), s.bridge, "bridge"),
       el("details", "", el("summary", "", t("See the block that goes in {0}", s.file)), el("pre", "", s.preview))),
+    setting(t("List what is left to decide"), t("Asks your agents to end with the decisions they need from you, and the Panel gathers them all. Adds a block to your CLAUDE.md, for the sessions you start from then on; turning it off removes it."), toggle(t("List what is left to decide"), s.rules, "rules"),
+      el("details", "", el("summary", "", t("See the block that goes in {0}", s.rulesFile)), el("pre", "", s.rulesText))),
     setting(t("View on your phone"), t("Your projects and the timeline on your phone, look but don’t touch. Works when both are on the same network."), toggle(t("View on your phone"), s.mobile.on, "mobile"), s.mobile.on && phone(s.mobile)),
     setting(t("Use it as an app"), t("With its own window and icon. In Chrome: menu, Cast, save and share, Install. In Safari: File, Add to Dock.")),
     !s.ready && el("div", "actions start", button(t("Start"), "main", async () => { if (await act("ready")) { go("panel"); } })));
