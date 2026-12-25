@@ -13,6 +13,7 @@ import { Autostart, currentPlace, localName, openFile, openURL, systemLang, syst
 import { Plan } from "./plan.js";
 import { phoneServer, phoneSnapshot } from "./phone.js";
 import { qr } from "./qr.js";
+import { Machine } from "./machine.js";
 import { Stats, brief } from "./stats.js";
 import { plain, short } from "./text.js";
 import { Todo } from "./todo.js";
@@ -21,7 +22,7 @@ import { assets, send, stream } from "./web.js";
 const own = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const about = { version: own.version, repo: own.homepage.replace(/#.*$/, ""), license: own.license };
 export const PORT = Number(process.env.FARO_PORT) || 47625;
-const pages = { "/": "central.html", "/central.css": "central.css", "/central.js": "central.js", "/base.css": "base.css", "/common.js": "common.js", "/i18n.js": "i18n.js", "/es.js": "es.js", "/status.js": "status.js", "/todo.js": "todo.js", "/ask.js": "ask.js", "/arrange.js": "arrange.js", "/harbour.js": "harbour.js", "/answer.js": "answer.js", "/stats.js": "stats.js", "/events.js": "events.js", "/sizes.js": "sizes.js", "/sound.js": "sound.js", "/memory.js": "memory.js",
+const pages = { "/": "central.html", "/central.css": "central.css", "/central.js": "central.js", "/base.css": "base.css", "/common.js": "common.js", "/i18n.js": "i18n.js", "/es.js": "es.js", "/status.js": "status.js", "/todo.js": "todo.js", "/machine.js": "machine.js", "/ask.js": "ask.js", "/arrange.js": "arrange.js", "/harbour.js": "harbour.js", "/answer.js": "answer.js", "/stats.js": "stats.js", "/events.js": "events.js", "/sizes.js": "sizes.js", "/sound.js": "sound.js", "/memory.js": "memory.js",
   "/manifest.json": "central.webmanifest", "/icon.svg": "icon.svg", "/icon-need.svg": "icon-need.svg", "/icon.png": "icon.png" };
 class Refused extends Error {}
 const label = { permission: "Asks for permission", question: "Stopped with a question", followUp: "Waiting for your answer" };
@@ -37,7 +38,7 @@ export class Central {
   #phoneSeen = 0;
   #checking = null;
 
-  constructor({ paths, script, port = PORT, phonePort = port + 1, place = currentPlace, open = openURL, show = openFile, notice = systemNotice, autostart = new Autostart(script), plan = new Plan(paths) }) {
+  constructor({ paths, script, port = PORT, phonePort = port + 1, place = currentPlace, open = openURL, show = openFile, notice = systemNotice, autostart = new Autostart(script), plan = new Plan(paths), machine = new Machine(paths.data) }) {
     this.port = port;
     this.phonePort = phonePort;
     this.config = new Config(paths.config);
@@ -52,6 +53,7 @@ export class Central {
     this.stats = new Stats(paths);
     this.autostart = autostart;
     this.plan = plan;
+    this.machine = machine;
     this.findPlace = place;
     this.open = open;
     this.show = show;
@@ -67,11 +69,13 @@ export class Central {
     try { if (this.rules.installed) this.rules.install(); } catch {}
     this.tick();
     await this.checkPhone();
-    this.timers = [setInterval(() => this.tick(), 2000), setInterval(() => this.checkPhone(), 10_000), setInterval(() => this.#askPlan(), 10_000), setInterval(() => this.#count(), 10 * 60_000), setTimeout(() => this.#count(), 3000)];
+    this.timers = [setInterval(() => this.tick(), 2000), setInterval(() => this.checkPhone(), 10_000), setInterval(() => this.#askPlan(), 10_000), setInterval(() => this.#count(), 10 * 60_000), setTimeout(() => this.#count(), 3000), setInterval(() => this.machine.minute(this.reader.running()), 60_000)];
+    this.machine.minute(this.reader.running());
     return this;
   }
   stop() {
     this.timers?.forEach(clearInterval);
+    this.machine.save();
     for (const c of this.#clients) c.res.end();
     this.#phone?.close();
     this.#phone?.closeAllConnections();
@@ -81,6 +85,13 @@ export class Central {
   /** Even if you never open the page: Claude deletes old transcripts, and what is not counted in time is lost. */
   async #count(age = 0) { try { await this.stats.refresh(age); } catch {} const all = this.#history(); this.#small = brief(all); return all; }
   #small = null;
+  /** What each chat takes of the computer, with its name and its project. */
+  async #weights() {
+    const view = await this.machine.now(this.reader.running());
+    if (!view.supported) return view;
+    const names = Object.fromEntries([...new Set([...view.who.filter(w => w.kind === "chat").map(w => w.id), ...view.day.map(p => p[5]).filter(Boolean)])].map(id => [id, { title: this.#cards.find(c => c.id === id)?.title ?? null, project: this.book.project(id) }]));
+    return { ...view, names };
+  }
   #history() {
     const names = this.reader.names(), { renamed } = this.book;
     return this.stats.view((cli, place) => {
@@ -314,6 +325,7 @@ export class Central {
       return sound ? send(res, 200, sound.type, sound.body) : send(res, 404);
     }
     if (route === "GET /api/stats") return send(res, 200, "application/json", JSON.stringify(await this.#count(20_000)));
+    if (route === "GET /api/machine") return send(res, 200, "application/json", JSON.stringify(await this.#weights()));
     if (route === "GET /api/stream") {
       const client = { res, notifies: query === "avisos=1" };
       stream(res);

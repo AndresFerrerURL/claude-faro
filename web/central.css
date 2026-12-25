@@ -567,6 +567,42 @@ legend { font-weight: 640; margin-bottom: 6px; padding: 0; }
 .figures small { font-size: .75rem; }
 .figures b { display: block; margin: 1px 0; font-size: 1.75rem; line-height: 1.2; font-weight: 680; letter-spacing: -.025em; white-space: nowrap; }
 
+.machine { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 0 48px; }
+.machine[hidden] { display: none; }
+.machine .app { --tone: var(--soft); } .machine .faro { --tone: var(--ink); } .machine .rest { --tone: var(--track); }
+.machine .says { margin-top: 5px; min-height: 2.6em; max-width: 46ch; font-size: 1.1875rem; line-height: 1.3; font-weight: 640; letter-spacing: -.012em; text-wrap: pretty; }
+.machine .meter { margin-top: 16px; }
+.machine .meter > div:first-child { display: flex; align-items: baseline; gap: 7px; }
+.machine .meter > div > span { width: 66px; color: var(--soft); }
+.machine .meter b { font-size: 1.0625rem; font-weight: 680; font-variant-numeric: tabular-nums; }
+.machine .meter small { color: var(--soft); font-size: .8125rem; }
+.machine .meter.short b { color: var(--need); }
+.machine .load { display: flex; gap: 2px; height: 16px; margin-top: 6px; border-radius: 3px; overflow: hidden; background: var(--lane); }
+.machine .load i { flex: none; background: var(--tone); transition: width .7s cubic-bezier(.3, .1, .3, 1), opacity .2s; }
+.machine .over24 { margin-top: 24px; }
+.machine .over24 .choice { align-items: baseline; font-size: .8125rem; }
+.machine .over24 .choice span { margin-right: auto; }
+.machine .day .field { position: relative; height: 104px; margin-top: 20px; border-bottom: 1px solid var(--track); }
+.machine .day .line { position: absolute; inset: auto 0 0; border-top: 1px solid var(--line); font-size: .6875rem; line-height: 1.5; color: var(--soft); pointer-events: none; }
+.machine .day svg { position: absolute; left: 44px; top: 0; width: calc(100% - 44px); height: 100%; }
+.machine .day .whole { fill: var(--track); } .machine .day .mine { fill: var(--light); }
+.machine .day .spot { fill: transparent; } .machine .day .spot:hover { fill: color-mix(in srgb, var(--ink) 14%, transparent); }
+.machine .day .hours { position: relative; height: 18px; margin: 4px 0 8px 44px; font-size: .6875rem; color: var(--soft); }
+.machine .day .hours span { position: absolute; translate: -50%; }
+.machine .day .keys { font-size: .8125rem; color: var(--soft); }
+.machine .weighs { align-self: start; font-size: .8125rem; }
+.machine .weighs .row { display: grid; grid-template-columns: 9px minmax(0, 1fr) 62px 74px; gap: 0 12px; align-items: center; width: 100%; padding: 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.machine .weighs .head { color: var(--soft); padding-top: 2px; }
+.machine .weighs .name { display: block; min-width: 0; line-height: 1.35; }
+.machine .weighs .name > * { display: block; }
+.machine .weighs button .name > .cut:first-child { font-weight: 600; }
+.machine .weighs button:hover .name > .cut:first-child { text-decoration: underline; text-underline-offset: 3px; }
+.machine .weighs small { color: var(--soft); font-size: .75rem; }
+.machine .weighs .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.machine .weighs .rail { display: block; height: 3px; margin-top: 4px; border-radius: 2px; background: var(--lane); overflow: hidden; }
+.machine .weighs .rail i { display: block; height: 100%; background: var(--tone); }
+.machine .weighs > p { margin-top: 12px; font-size: .75rem; text-wrap: pretty; }
+
 .map53 { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; margin-top: 15px; font-size: .6875rem; color: var(--soft); }
 .map53 .months, .map53 .grid { display: grid; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); gap: 3px; }
 .map53 .months { grid-column: 2; }
@@ -677,6 +713,7 @@ legend { font-weight: 640; margin-bottom: 6px; padding: 0; }
 .records small { display: block; color: var(--soft); font-size: .8125rem; }
 .stats footer { padding: 18px 24px 34px; } .stats footer > p { margin-top: 12px; max-width: 90ch; }
 @container stats (max-width: 900px) {
+  .machine { display: block; } .machine[hidden] { display: none; } .machine .weighs { margin-top: 26px; }
   .stats .pair, .stats .pair.even { display: block; border: 0; }
   .stats .pair > section { border-bottom: 1px solid var(--line); }
   .stats .pair > section + section { border-left: 0; }

@@ -116,7 +116,17 @@ const LETTERS = crew ? [[1, 0], [0, 2], [2, 4], [4, 0], [0, 1], [1, 2]] : [];
 
 const plan = { data: { state: "ok", at: start, limits: [
   { kind: "session", only: null, used: 34, resets: start + 131 * MINUTE, low: false }, { kind: "weekly_all", only: null, used: 58, resets: start + 3.2 * 1440 * MINUTE, low: false }] }, refresh: async () => false };
-const central = await new Central({ paths, script: "demo", port: Number(value("port", 47700)), plan, open: () => {}, show: async () => true, notice: () => {}, place: async () => flag("phone") ? { address: "127.0.0.1", network: "demo" } : null, autostart: { supported: false } }).start();
+/** A made-up computer: what each session takes, and a day in which the tests of one of them weighed for a while. */
+const GB = 2 ** 30, wave = (x, k) => (Math.sin(x * 1.7 + k) + Math.sin(x * .61 + k * 3) + Math.sin(x * 4.3 + k * 7)) / 3;
+const WEIGHTS = [[.07, 1.6, [["Google Chrome", .04, .9, 4], ["claude", .02, .4, 1], ["node", .01, .3, 3]]], [0, .2, [["claude", 0, .2, 1]]], [.11, 1.1, [["postgres", .08, .6, 5], ["claude", .02, .4, 1]]], [0, .3, [["claude", 0, .3, 1]]], [.01, .5, [["claude", .01, .3, 1], ["Simulator", 0, .2, 1]]]];
+const machine = { minute() {}, save() {}, async now() {
+  const now = Date.now(), who = SESSIONS.map((s, i) => { const [cpu, memory, parts] = WEIGHTS[i % 5], more = 1 + wave(now / 9000, i) * .5; return { kind: "chat", id: `local_demo${i}`, cpu: cpu * more, memory: memory * GB, count: parts.length, parts: parts.map(([name, c, m, count]) => ({ name, cpu: c * more, memory: m * GB, count })) }; });
+  who.push({ kind: "app", id: "app", cpu: .02, memory: 1.4 * GB, count: 9, parts: [{ name: "Claude", cpu: .02, memory: 1.4 * GB, count: 9 }] }, { kind: "faro", id: "faro", cpu: .001, memory: .06 * GB, count: 1, parts: [] });
+  const day = Array.from({ length: 288 }, (_, i) => { const at = Math.floor(now / 300_000) * 300_000 - (287 - i) * 300_000, hour = new Date(at).getHours(), awake = hour >= 9 || hour < 1, hard = i > 205 && i < 224;
+    const mine = awake ? Math.max(.004, .05 + wave(i / 9, 1) * .06 + (hard ? .34 : 0)) : .003, held = awake ? .2 + wave(i / 30, 2) * .05 + (hard ? .12 : 0) : .1; return [at, mine + (awake ? .08 + wave(i / 7, 4) * .04 : .01), mine, held + .34 + wave(i / 40, 5) * .03, held, mine > .01 ? `local_demo${hard ? 2 : 0}` : null]; });
+  return { supported: true, cores: 10, cpu: who.reduce((n, w) => n + w.cpu, .09), memory: { total: 16 * GB, used: 10.9 * GB, state: "fine" }, who, day };
+} };
+const central = await new Central({ paths, script: "demo", port: Number(value("port", 47700)), plan, machine, open: () => {}, show: async () => true, notice: () => {}, place: async () => flag("phone") ? { address: "127.0.0.1", network: "demo" } : null, autostart: { supported: false } }).start();
 if (!flag("setup")) Object.assign(central.config.data, { ready: true, news: flag("news") ? null : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url))).version });
 if (value("lang")) await central.act({ type: "language", lang: value("lang") });
 // Four to-do lists: one on its own, two sharing a column and one minimized.

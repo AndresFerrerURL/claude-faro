@@ -1,6 +1,6 @@
 {
   "name": "claude-faro",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "description": "Claude Code control panel: a local dashboard to monitor all your Claude sessions and subagents",
   "keywords": ["claude", "claude-code", "claude-control-panel", "claude-dashboard", "control-panel", "dashboard", "monitoring", "ai-agents", "subagents", "agent-monitor", "developer-tools", "local-first"],
   "homepage": "https://github.com/AndresFerrerURL/claude-faro#readme",

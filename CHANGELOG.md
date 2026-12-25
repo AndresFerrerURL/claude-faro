@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+- Stats: your computer, now. Whether your agents are weighing on it, the processor and the memory each chat takes with everything it has started, and the last 24 hours. Click a chat to go to it. On macOS and Linux.
+
 ## 1.8.1
 
 - To do with no list open: the sea moves, and the boats float on it. The light of the lighthouse goes round on its own instead of following your pointer, and what you write is above the water.

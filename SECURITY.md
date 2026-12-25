@@ -26,6 +26,8 @@ Please **don't open a public issue**. Use [private vulnerability reporting](http
 
 **Stats** reads every transcript Claude keeps, the ones of archived chats too, and writes the figures in `stats.json`, in Faro's data folder, which only your user can read. That file has counts by day and chat, the names of the projects, the languages and models, and the names of the files that changed, without their folders. It has none of what you or Claude wrote. It stays when Claude deletes the transcripts: to forget it all, delete the file.
 
+**Your computer, now**, in Stats, runs `ps`, and on macOS `vm_stat` and `sysctl`, once a minute, and every three seconds while you are looking. It reads the name of each program, its processor time and its memory, never what it was started with. The page only gets the programs your chats, the Claude app and Faro have started, by name and without folders. `machine.json`, in Faro's data folder and only for your user, keeps the totals of the last 24 hours and which chat took the most. The phone page gets none of it.
+
 **Your own sounds** are read from a single folder in Faro's data, by name and only if they are audio files. They need the key, like everything else.
 
 **The phone page** is off by default. It goes over HTTP, **unencrypted**, so it only shows things: no commands, no paths, no file lists and none of what you asked for. It does show titles, questions, what is left to decide, what each session is doing, and how much time, how many messages and how many lines there have been, with the names of your projects. Your own sounds, if you have any, are served to it by name. It needs the key in the QR code and turns itself off on another network. Use it at home, not on shared networks.

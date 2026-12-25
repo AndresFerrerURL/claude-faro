@@ -486,7 +486,7 @@ function decision({ text, note, blocks, at, copied }, chat) {
 }
 
 /** Stats does its own drawing: it only asks the central for the figures. */
-const stats = statsPage({ async load() { const r = await fetch("/api/stats", { headers: { "x-faro-key": key } }); if (!r.ok) throw new Error(r.status); return r.json(); } });
+const stats = statsPage({ async load() { const r = await fetch("/api/stats", { headers: { "x-faro-key": key } }); if (!r.ok) throw new Error(r.status); return r.json(); }, async machine() { const r = await fetch("/api/machine", { headers: { "x-faro-key": key } }); if (!r.ok) throw new Error(r.status); return r.json(); }, open: id => go("status", id) });
 
 let refit = () => {};
 /** Which sections the Panel shows. It stays open while you choose, and Faro remembers. */

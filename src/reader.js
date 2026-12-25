@@ -132,6 +132,9 @@ export class Reader {
   /** Every chat Claude remembers, archived ones too: from the name of its transcript to its id and title. */
   names() { return new Map(this.#sessions().filter(s => s.cli).map(s => [s.cli, { id: s.id, title: s.title }])); }
 
+  /** The process of each open chat, by the id its card has. */
+  running() { return this.#liveFiles().filter(j => str(j.sessionId) && this.isAlive(j.pid) && !this.#own(j)).map(j => ({ id: str(j.hostSessionId) ?? j.sessionId, pid: j.pid })); }
+
   // Files
 
   #sessions() {

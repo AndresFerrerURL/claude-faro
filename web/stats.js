@@ -1,5 +1,6 @@
 import { getLang, t } from "./i18n.js";
 import { amount, el, icon } from "./common.js";
+import { machinePart } from "./machine.js";
 import { recall, remember } from "./memory.js";
 
 // Stats: everything you have done with Claude, day by day, and your projects side by side. The central does the counting.
@@ -43,7 +44,7 @@ function ticks(max, metric) {
   return Array.from({ length: Math.ceil(max / step) }, (_, i) => (i + 1) * step);
 }
 
-export function statsPage({ load }) {
+export function statsPage({ load, machine, open: openChat }) {
   let data = null, tones = new Map(), [range, metric] = recall("stats", [30, "minutes"]), day = null, only = null, order = "minutes", asked = 0, drawn = "", failed = false;
   if (!RANGES.includes(range)) range = 30;
   if (!Object.hasOwn(METRICS, metric)) metric = "minutes";
@@ -83,6 +84,7 @@ export function statsPage({ load }) {
     const top = [...time].sort((a, b) => b[1] - a[1]).slice(0, TONES).map(([p]) => p).sort((a, b) => first.get(a) < first.get(b) ? -1 : first.get(a) > first.get(b) ? 1 : a < b ? -1 : 1);
     tones = new Map(top.map((p, i) => [p, `tone${i + 1}`]));
   }
+  const computer = machinePart({ load: machine, hint, tone, open: openChat });
   const pick = project => { only = only === project ? null : project; draw(); };
   const chosen = () => only ? tone(only) : "light";
   const button = (text, on, action, name) => { const b = el("button", "", text); b.type = "button"; b.setAttribute("aria-pressed", on); b.dataset.key = name; b.onclick = action; return b; };
@@ -375,11 +377,12 @@ export function statsPage({ load }) {
     tip.of = null;
     if (!data) { root.replaceChildren(el("p", "empty", failed ? t("Faro is not answering. Is it still running?") : t("Counting. The first time it reads everything Claude keeps, and it can take a few seconds…")), tip); return; }
     if (only && !data.rows.some(r => r.project === only)) only = null;
+    computer.only(only);
     const [from, to] = window(), all = within([from, to]), rows = mine(all), list = gather(all), first = data.rows[0]?.day, long = day ? 1 : range, past = back(from, long);
     // It is only compared if that time was being counted too. One day against the one before says nothing.
     const before = !day && first <= past ? mine(within([past, back(from, 1)])) : null;
     if (!first) { root.replaceChildren(el("p", "empty", t("There is nothing to count yet. When you work with Claude Code, it will show up here.")), tip); return; }
-    root.replaceChildren(filters(), figures(rows, before), year(), el("div", "pair", lighthouse(rows), columns(rows)), list.length ? compare(list) : "",
+    root.replaceChildren(filters(), figures(rows, before), computer.root, year(), el("div", "pair", lighthouse(rows), columns(rows)), list.length ? compare(list) : "",
       ...[[bubbles(list), matrix(list)], [!day && week(rows), models(rows)], [languages(rows), rows.length > 0 && records(rows)]].map(p => p.filter(Boolean)).filter(p => p.length).map(p => el("div", p.length > 1 ? "pair even" : "", p)),
       el("footer", "", numbers(rows), el("p", "soft", t("Counted on your computer from what Claude keeps on it, since {0}. Claude deletes old chats after a while; Faro keeps these figures.", said(first, { day: "numeric", month: "long", year: "numeric" })))), tip);
     if (open) root.querySelector("details").open = true;
@@ -399,10 +402,10 @@ export function statsPage({ load }) {
     } catch { failed = true; if (!data && root.isConnected) draw(); }
   }
   return {
-    mount() { draw(); refresh(); return root; },
+    mount() { draw(); refresh(); setTimeout(computer.look); return root; },
     /** While you are looking, once a minute. */
     update() { if (Date.now() - asked > 60_000) refresh(); },
     /** On changing language. */
-    draw
+    draw() { draw(); computer.draw(); }
   };
 }

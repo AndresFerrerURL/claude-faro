@@ -98,9 +98,11 @@ To use your own, leave files in `~/Library/Application Support/Faro/sounds` with
 
 ### Your year with Claude
 
-![Stats: a square for each day of the year, the lighthouse with a ray for each hour, and the time spent on each project](docs/stats.png)
+![Stats: how much of the computer each chat takes, a square for each day of the year, the lighthouse with a ray for each hour, and the time spent on each project](docs/stats.png)
 
 One square per day, a lighthouse with one ray per hour, and your projects side by side: time, messages, lines, languages, and how long Claude goes on by itself for each thing you ask. Click a day or a project and the whole page is about that one. Claude deletes old chats after a while; Faro keeps the figures, so the longer it runs, the more it knows.
+
+At the top, **your computer, now**: whether your agents are weighing on it, with the processor and the memory each chat takes together with everything it has started (a browser, a server, some tests), and how the last 24 hours went. On macOS and Linux.
 
 It is all counted on your computer. *Time at work* adds up every chat, so two chats for one minute are two minutes, and it stops when nothing happens for ten.
 
