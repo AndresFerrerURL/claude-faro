@@ -66,39 +66,46 @@ textarea.words::placeholder { color: var(--soft); opacity: 1; }
 .todos .held, .module.held { opacity: .4; }
 .todos .here::before, .add.here::before { content: ""; position: absolute; inset: -1px 0 auto; height: 2px; background: var(--ink); }
 .desk > .none { display: block; padding: 0; }
-.harbour { position: relative; height: 100%; min-height: 400px; display: grid; grid-template-rows: minmax(190px, 1.05fr) minmax(210px, 1fr); overflow: hidden; }
-.harbour .sky { position: relative; border-bottom: 1.5px solid var(--ink); }
-.harbour .sea { position: relative; background: var(--lane); padding: 44px 20px 0; }
-.harbour .tower { position: absolute; z-index: 2; left: 50%; bottom: 0; width: 88px; height: 168px; margin-left: -44px; }
+.harbour { --tall: clamp(118px, 20vh, 190px); position: relative; height: 100%; min-height: 470px; display: grid; grid-template-rows: minmax(0, 1fr) clamp(158px, 25%, 250px); overflow: hidden; }
+.harbour .sky { position: relative; }
+.harbour .sea { position: relative; background: var(--lane); }
+.harbour .tower { position: absolute; z-index: 5; left: 50%; bottom: 3px; height: var(--tall); width: calc(var(--tall) * .521); translate: -50% 0; }
 .harbour .tower .lamp { fill: var(--hot); }
-.harbour .beam { position: absolute; z-index: 1; left: 50%; bottom: 111px; width: 1500px; height: 560px; margin-bottom: -258px; transform-origin: 0 50%; pointer-events: none; clip-path: polygon(0 48.5%, 100% 0, 100% 100%, 0 51.5%); background: linear-gradient(to right, color-mix(in srgb, var(--hot) 58%, transparent), color-mix(in srgb, var(--hot) 16%, transparent) 26%, transparent 62%); transition: rotate .28s cubic-bezier(.2, .8, .2, 1); }
-.fleet { position: absolute; z-index: 2; bottom: -24px; height: 82px; width: calc(50% - 62px); display: flex; flex-wrap: wrap; align-items: end; gap: 60px 26px; overflow: hidden; }
+.harbour .beam { position: absolute; z-index: 3; left: 50%; bottom: calc(3px + var(--tall) * .8 - 280px); width: 1500px; height: 560px; transform-origin: 0 50%; will-change: transform; pointer-events: none; clip-path: polygon(0 48.5%, 100% 0, 100% 100%, 0 51.5%); background: linear-gradient(to right, color-mix(in srgb, var(--hot) 58%, transparent), color-mix(in srgb, var(--hot) 16%, transparent) 26%, transparent 62%); }
+.harbour .glow { position: absolute; z-index: 3; left: 50%; bottom: calc(3px + var(--tall) * .8 - 90px); width: 180px; height: 180px; margin-left: -90px; border-radius: 50%; pointer-events: none; opacity: 0; background: radial-gradient(closest-side, color-mix(in srgb, var(--hot) 60%, transparent), color-mix(in srgb, var(--hot) 14%, transparent) 45%, transparent); }
+.harbour .water { position: absolute; z-index: 2; left: 0; bottom: -22px; width: 100%; height: 34px; pointer-events: none; }
+.water .deep { fill: var(--lane); }
+.water .skin { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.water .foam { fill: color-mix(in srgb, var(--ground) 92%, var(--ink)); }
+.water .ripple { fill: none; stroke: var(--soft); stroke-width: 1.3; stroke-linecap: round; }
+.fleet { position: absolute; bottom: -37px; height: 82px; width: calc(50% - 62px); display: flex; flex-wrap: wrap; align-items: start; align-content: start; gap: 60px 26px; overflow: hidden; }
 .fleet.east { right: 0; }
 .fleet.west { left: 0; flex-direction: row-reverse; }
-.boat { flex: none; width: 104px; height: 82px; display: flex; flex-direction: column; align-items: center; justify-content: end; font-size: .75rem; color: var(--soft); text-align: center; }
-.boat svg { width: 84px; height: 51px; overflow: visible; transition: translate .25s cubic-bezier(.2, .8, .2, 1); }
+.boat { flex: none; width: 104px; height: 82px; padding-top: 1px; display: flex; flex-direction: column; align-items: center; font-size: .75rem; color: var(--soft); text-align: center; transition: color .6s; }
+.boat svg { flex: none; width: 84px; height: 51px; overflow: visible; position: relative; z-index: 1; transform-origin: 50% 42px; will-change: transform; }
 .west .boat svg { scale: -1 1; }
+.boat .cut { position: relative; z-index: 4; }
 .boat .cut { width: 100%; height: 24px; padding-top: 6px; line-height: 18px; }
 .boat path, .boat rect { fill: var(--ink); }
 .boat .hull { stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; }
-.boat .window { fill: var(--ground); transition: fill .2s; }
+.boat .window { fill: var(--ground); transition: fill .6s; }
 .boat rect { opacity: 0; translate: 0 -7px; transition: opacity .18s, translate .22s cubic-bezier(.2, .8, .2, 1); }
 .boat rect.on { opacity: .62; translate: 0 0; }
 .boat rect.on:nth-of-type(3n) { opacity: .38; }
 .boat rect.on:nth-of-type(4n + 1) { opacity: .82; }
-.boat.lit { color: var(--ink); font-weight: 640; }
-.boat.lit .window { fill: var(--hot); }
-.boat:hover svg { translate: 0 -3px; }
+.boat.lit, .boat:hover { color: var(--ink); }
+.boat.lit .window, .boat:hover .window { fill: var(--hot); }
 .boat:focus-visible { outline: 0; }
 .boat.next path { fill: var(--ground); stroke: var(--pause); stroke-width: 1.4; stroke-dasharray: 3 2.6; }
 .boat.next .window { stroke: none; fill: none; }
 .boat.next.named path { fill: var(--ink); stroke: var(--ink); stroke-dasharray: none; }
 .boat.next.named .window { fill: var(--hot); stroke: none; }
+.waves { position: absolute; inset: 0 -12px; will-change: transform; }
 .waves i { position: absolute; height: 1.5px; width: 34px; background: var(--track); }
 .waves i:nth-child(1) { left: 7%; top: 34%; } .waves i:nth-child(2) { left: 16%; top: 62%; width: 20px; } .waves i:nth-child(3) { left: 24%; top: 26%; width: 48px; }
 .waves i:nth-child(4) { left: 31%; top: 78%; } .waves i:nth-child(5) { left: 70%; top: 70%; width: 22px; } .waves i:nth-child(6) { left: 74%; top: 30%; }
 .waves i:nth-child(7) { left: 83%; top: 54%; width: 52px; } .waves i:nth-child(8) { left: 92%; top: 24%; width: 24px; } .waves i:nth-child(9) { left: 90%; top: 82%; }
-.harbour form { position: relative; z-index: 2; display: grid; justify-items: center; width: min(560px, 100%); margin: 0 auto; text-align: center; }
+.harbour form { position: absolute; z-index: 4; inset: 0 0 calc(var(--tall) + 10px); display: grid; justify-items: center; align-content: center; width: min(560px, 100% - 32px); margin: 0 auto; text-align: center; }
 .harbour input[type=text] { min-height: 0; padding: 4px 0 6px; border: 0; border-radius: 0; background: none; outline: 0; font-size: 1.625rem; line-height: 1.25; font-weight: 700; letter-spacing: -.015em; text-align: center; }
 .harbour .actions { justify-content: center; margin-top: 16px; }
 .harbour .btn { min-height: 36px; padding-inline: 18px; }
@@ -169,8 +176,6 @@ main:has(.dock:not([hidden])) ~ #toast { bottom: 108px; }
 .todos .done .tick .icon, .todos .tick:hover .icon { scale: 1; }
 .todos .tool { transition: opacity .12s; }
 .harbour { animation: appear .3s; }
-.harbour .tower, .fleet { animation: rise .5s cubic-bezier(.2, .8, .2, 1); }
-@keyframes rise { from { translate: 0 14px; opacity: 0; } }
 .mini { padding: 0 12px 8px; }
 .mini .tabs { display: flex; flex-wrap: wrap; gap: 0 14px; margin-bottom: 4px; }
 .mini .tabs[hidden] { display: none; }
@@ -764,6 +769,7 @@ body.alone .big > .head .tool { display: none; }
 }
 @media (max-width: 780px) { .big > .bodies { display: block; } .big .right { border-left: 0; border-top: 1px solid var(--line); } }
 @media (prefers-color-scheme: dark) {
+  .water .foam { fill: color-mix(in srgb, var(--ink) 20%, var(--lane)); }
   :root { --p1: #338ced; --p2: #00a888; --p3: #d28e05; --p4: #e24d8b; --p5: #0aac23; --p6: #9887ef; --p7: #eb6263; }
   .stage { --wire: #56575c; }
   .box.chat { --edge: #f4f4f4; --ground: #232427; }
@@ -771,4 +777,4 @@ body.alone .big > .head .tool { display: none; }
   .near { stop-opacity: .55; }
   .far { stop-opacity: .04; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .box, .drawer, .harbour, .harbour *, .live *, .bar i::after, .fresh, .night * { animation: none !important; } .bar i::after { display: none; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .box, .drawer, .harbour, .live *, .bar i::after, .fresh, .night * { animation: none !important; } .bar i::after { display: none; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }

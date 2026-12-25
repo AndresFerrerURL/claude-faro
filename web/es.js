@@ -461,7 +461,6 @@ export default {
   "Open them all": "Abrirlas todas",
   "Name your first list": "Ponle nombre a tu primera lista",
   "Name of a new list": "Nombre de una lista nueva",
-  "A project, the shopping, whatever you like. You can have several on the page.": "Un proyecto, la compra, lo que quieras. Puedes tener varias a la vista.",
   "The ones you have are minimized. Click a boat, or its name in the bar.": "Las que tienes están minimizadas. Haz clic en un barco, o en su nombre en la barra.",
   "Your lists": "Tus listas",
   "Cancel": "Cancelar",

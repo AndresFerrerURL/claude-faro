@@ -1,9 +1,13 @@
 # Changelog
 
+## 1.8.1
+
+- To do with no list open: the sea moves, and the boats float on it. The light of the lighthouse goes round on its own instead of following your pointer, and what you write is above the water.
+
 ## 1.8.0
 
 - Stats: a new page with everything you have done with Claude, day by day. A square for each day of the year, a lighthouse with a ray for each hour, time by project, your projects side by side, what each one is made of, languages, models and records. Click a day or a project to see only that one. Faro keeps the figures even when Claude deletes the chats.
-- To do: your own lists, with the names you like. They share the page like the panes of a terminal, and you can drag the lines, the things to do and whole lists; the page shows you how it will stay before you let go. Closing one minimizes it to a bar at the bottom, where each list is a small copy of itself. With none open, each one is a boat at sea, and the lighthouse follows your pointer. `N` opens them on any page, and in Chrome and Edge they can stay on top of Claude. A small version can be turned on in the Panel.
+- To do: your own lists, with the names you like. They share the page like the panes of a terminal, and you can drag the lines, the things to do and whole lists; the page shows you how it will stay before you let go. Closing one minimizes it to a bar at the bottom, where each list is a small copy of itself. With none open, each one is a boat at sea. `N` opens them on any page, and in Chrome and Edge they can stay on top of Claude. A small version can be turned on in the Panel.
 - On the phone, the totals of Stats.
 - Faro asks with its own dialogs instead of the browser's.
 - The Timeline and Parked pages are gone. Old sessions are still in the search (⌘K).
