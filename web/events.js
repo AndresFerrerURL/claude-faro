@@ -21,6 +21,8 @@ export function changes(before, after) {
       // The one that started it gets a note when it finishes.
       if (s.boss) add("message", s.id, { to: s.boss });
     }
+    // It has a question for the one that started it.
+    if (s.state === "hold" && was.state === "work") add("message", s.id, { to: s.boss });
     if (s.acts > was.acts) add(ACTS[s.doing] ?? "run");
     const helpers = new Map(was.agents.map(a => [a.id, a]));
     for (const a of s.agents) {

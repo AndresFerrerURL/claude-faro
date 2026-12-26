@@ -26,7 +26,7 @@ const CREW = [
   { title: "Launch the online shop", folder: "shop", status: "idle", model: "claude-opus-5-6", steps: 1, end: "I have started four chats and I'm waiting for them", agents: [{ name: "Check the plan against the brief", done: "Nothing missing" }] },
   { title: "Payments", by: 0, folder: "shop", status: "busy", model: "claude-opus-5-6", steps: 2, agents: [{ name: "Try paying by card" }, { name: "Review the refunds" }] },
   { title: "Product pages", by: 0, folder: "shop", status: "busy", model: "claude-sonnet-5-6", steps: 1, agents: [{ name: "Resize the photos" }, { name: "Look for untranslated texts", done: "Three texts are missing" }] },
-  { title: "Emails to customers", by: 0, folder: "shop", status: "idle", model: "claude-sonnet-5-6", ask: "Formal or friendly, for the one that says sorry?", left: "The five emails are ready." },
+  { title: "Emails to customers", by: 0, folder: "shop", status: "idle", model: "claude-sonnet-5-6", wakes: false, ask: "Formal or friendly, for the one that says sorry?", left: "The five emails are ready." },
   { title: "Move the database", by: 0, folder: "shop", status: "busy", model: "claude-opus-5-6", steps: 1, agents: [{ name: "Compare both schemas", agents: [{ name: "Count rows per table" }] }] },
   { title: "Write the physics report", folder: "school", status: "idle", model: "claude-sonnet-5-6", ask: "Shall I use the notation from class or the one in the book?", left: "To decide:\n- Notation from class or from the book? The one from class." }
 ];
@@ -110,7 +110,7 @@ SESSIONS.forEach((s, i) => {
 if (!flag("setup")) past(`${paths.claude}/projects/demo`);
 fs.mkdirSync(`${paths.desktop}/a/b`, { recursive: true });
 SESSIONS.forEach((s, i) => { if (crew) fs.writeFileSync(`${paths.desktop}/a/b/local_demo${i}.json`, JSON.stringify({ sessionId: `local_demo${i}`, cliSessionId: `demo${i}`, title: s.title, cwd: path.join(os.homedir(), "Documents", s.folder), lastActivityAt: start - 5 * MINUTE, lastFocusedAt: start - 60 * MINUTE, lastTurnEdgeAt: start - 5 * MINUTE,
-  ...(s.by !== undefined && { spawnedFrom: { sessionId: `local_demo${s.by}`, sideSession: true, wakeParent: true, name: s.title.toLowerCase() } }) })); });
+  ...(s.by !== undefined && { spawnedFrom: { sessionId: `local_demo${s.by}`, sideSession: true, wakeParent: s.wakes !== false, name: s.title.toLowerCase() } }) })); });
 // Who writes to whom, over and over: to the one in charge, from it, and between two of its chats.
 const LETTERS = crew ? [[1, 0], [0, 2], [2, 4], [4, 0], [0, 1], [1, 2]] : [];
 

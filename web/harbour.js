@@ -11,18 +11,17 @@ const tower = () => make("svg", { viewBox: "156 74 200 384", class: "tower", "ar
 function boat(cls = "") {
   const load = Array.from({ length: HOLD }, (_, i) => make("rect", { x: 22 + i % 6 * 8, y: 23 - Math.floor(i / 6) * 6, width: 7, height: 5, rx: .6 })), name = el("span", "cut");
   const root = el("button", `boat ${cls}`, make("svg", { viewBox: "0 0 76 46", "aria-hidden": "true" }, make("path", { class: "bridge", d: "M7 29V13h11v16" }), make("path", { class: "window", d: "M10 17h5v4h-5z" }), ...load, make("path", { class: "hull", d: "M2 28h72l-7 20H12z" })), name);
-  // What the water does around it: the foam against the hull, and two ripples that spread out and vanish.
-  const foam = make("path", { class: "foam" }), ripples = [0, .5].map(from => ({ from, path: make("path", { class: "ripple" }) }));
+  // What the water does around it: two ripples that spread out and vanish.
+  const ripples = [0, .5].map(from => ({ from, path: make("path", { class: "ripple" }) }));
   root.type = "button";
   root.tabIndex = -1;
-  return { root, ship: root.firstChild, foam, ripples, set(text, count) { name.textContent = text; load.forEach((r, i) => r.classList.toggle("on", i < count)); } };
+  return { root, ship: root.firstChild, ripples, set(text, count) { name.textContent = text; load.forEach((r, i) => r.classList.toggle("on", i < count)); } };
 }
 
 /** `create`: makes a list with that name. `bring`: takes one back to the page. `all`: takes them all. */
 export function harbour({ create, bring, all }) {
   const name = el("input"), go = el("button", "btn main"), back = el("button", "btn"), hint = el("p", "soft"), next = boat("next"), light = el("i", "beam"), glow = el("i", "glow"), house = tower(), west = el("div", "fleet west"), east = el("div", "fleet east");
-  const deep = make("path", { class: "deep" }), skin = make("path", { class: "skin" }), around = make("g"), water = make("svg", { class: "water", "aria-hidden": "true" }, deep, around, skin), foams = make("g"), dashes = el("div", "waves", Array.from({ length: 9 }, () => el("i")));
-  water.append(foams);
+  const deep = make("path", { class: "deep" }), skin = make("path", { class: "skin" }), around = make("g"), water = make("svg", { class: "water", "aria-hidden": "true" }, deep, around, skin), dashes = el("div", "waves", Array.from({ length: 9 }, () => el("i")));
   const form = el("form", "", name, hint, el("div", "actions", go, back)), root = el("div", "harbour", el("div", "sky", form, west, east, water, light, glow, house), el("div", "sea", dashes));
   let shown = "", boats = [next], seen = [], width = 0, middle = 0, raf = 0, last = 0, time = 3, pace = 1, touched = performance.now();
   name.type = "text";
@@ -56,12 +55,6 @@ export function harbour({ create, bring, all }) {
       // The light is on it when it is on its side and passes at its height.
       const away = Math.abs(x - middle), down = Math.atan2(house.clientHeight * .8 - 12, away), beam = Math.atan(Math.tan(9 * Math.PI / 180) / Math.max(.001, Math.abs(reach)));
       b.root.classList.toggle("lit", reach * (x - middle) > 0 && Math.abs(down - beam) < .2);
-      let foam = "";
-      if (!bare) for (let i = 0; i < 11; i++) {
-        const at = x + (i - 5) * 7.4 + Math.sin(time * .5 + i * 2.1 + x) * 1.6, size = 2 + 1.1 * Math.sin(time * .9 + i * 1.7 + x) - Math.abs(i - 5) * .12, y = LINE + height(at) + .8;
-        if (size > .7) foam += `M${(at - size * 1.5).toFixed(1)} ${y.toFixed(1)}a${(size * 1.5).toFixed(1)} ${size.toFixed(1)} 0 0 1 ${(size * 3).toFixed(1)} 0z`;
-      }
-      b.foam.setAttribute("d", foam);
       for (const { from, path } of b.ripples) {
         const p = (time / 5.5 + from + away / 400) % 1, half = 37 + 15 * p, y = LINE + 5 + 6 * p, long = 15 - 5 * p, bend = 1.4 * Math.sin(time + from * 6);
         path.setAttribute("d", [-1, 1].map(s => `M${(x + s * half).toFixed(1)} ${(y - 1).toFixed(1)}q${(-s * long / 2).toFixed(1)} ${(2 + bend).toFixed(1)} ${(-s * long).toFixed(1)} 1`).join(""));
@@ -76,7 +69,6 @@ export function harbour({ create, bring, all }) {
     middle = width / 2;
     seen = boats.filter(b => b.root.offsetTop < 20 && b.root.offsetWidth).map(b => ({ b, x: b.root.parentNode.offsetLeft + b.root.offsetLeft + b.root.offsetWidth / 2, flip: b.root.parentNode === west ? -1 : 1 }));
     around.replaceChildren(...seen.flatMap(({ b }) => b.ripples.map(r => r.path)));
-    foams.replaceChildren(...seen.map(({ b }) => b.foam));
     if (width) { draw(); start(); }
   }
   // A page that never stops moving keeps the computer awake for nothing. After two minutes without you, the sea calms down until you are back.

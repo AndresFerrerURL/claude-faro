@@ -54,7 +54,7 @@ svg.icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor
 .live { display: inline-grid; flex: none; width: 1.2em; height: 1.2em; font-size: 1.0625rem; }
 .live .icon { width: 100%; height: 100%; stroke-width: 1.9; overflow: visible; }
 /* Paused on purpose: the clock in common.js moves them. */
-.live *, .bar i.in_progress::after, .fresh { animation-play-state: paused !important; }
+.live *, .relay i, .bar i.in_progress::after, .fresh { animation-play-state: paused !important; }
 .live path { transform-origin: 8px 8px; }
 .live .icon { transform-origin: center; }
 .live.think .icon { animation: turn 7.2s steps(72) var(--clock) infinite; }
@@ -68,12 +68,15 @@ svg.icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor
 .live.wait path { fill: currentColor; stroke: none; }
 .live.wait g:first-child path { animation: ping 2s steps(15) var(--clock) infinite; }
 .live.wait g:last-child path { animation: beat 2s steps(2) var(--clock) infinite; }
+.live.hold .icon { animation: flip 3.2s steps(32) var(--clock) infinite; }
 .live { color: var(--busy); }
 .live.think { color: var(--mind); }
 .live.done { color: var(--ready); }
 .live.still { color: var(--soft); }
 .live.wait { color: var(--need); }
 .is-need .live { color: inherit; }
+@keyframes flip { 0%, 72% { transform: rotate(0); } 100% { transform: rotate(180deg); } }
+@keyframes relay { 0%, 60%, 100% { opacity: .22; } 20% { opacity: 1; } }
 @keyframes turn { to { transform: rotate(360deg); } }
 @keyframes ray { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.45); } }
 @keyframes draw { 0% { stroke-dashoffset: 1; } 50% { stroke-dashoffset: 0; opacity: 1; animation-timing-function: step-end; } 80% { stroke-dashoffset: 0; opacity: 1; animation-timing-function: steps(4); } 100% { stroke-dashoffset: 0; opacity: 0; } }
@@ -101,4 +104,7 @@ svg.icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor
 .wheel .rail { stroke: var(--track); }
 .wheel .used { stroke: var(--busy); transform: rotate(-90deg); transform-origin: 8px 8px; }
 .wheel.low .used { stroke: var(--hot); }
-@media (prefers-reduced-motion: reduce) { .live *, .bar i::after { animation: none !important; } .bar i::after { display: none; } }
+.relay { display: flex; align-items: start; gap: 4px; line-height: 1.35; margin-top: 9px; font-size: .8125rem; color: var(--busy); }
+.relay i { flex: none; margin-top: .55em; width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: relay 1.5s steps(15) calc(var(--clock) + var(--i) * 220ms) infinite both; }
+.relay span { margin-left: 5px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .relay i, .live *, .bar i::after { animation: none !important; } .bar i::after { display: none; } }

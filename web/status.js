@@ -1,6 +1,6 @@
 import { t } from "./i18n.js";
 import { recall, remember } from "./memory.js";
-import { age, ago, bar, el, icon, live, named, pulse, wants } from "./common.js";
+import { age, ago, bar, el, icon, live, named, pulse, relay, wants } from "./common.js";
 
 // Status: the lighthouse in the centre, a cable to each session and another from each session to its subagents.
 // The pulses are not decoration: each one is a real action. The beam points at whoever is waiting for you.
@@ -55,8 +55,9 @@ export function statusMap({ select, chat, amount, keep, changed, dropped }) {
   }
   const chatBox = (s, project, now) => [
     el("div", "top", live(s), pick(s.title, null, () => select(s.id)), s.state !== "need" && toChat(s)),
-    facts([project, s.state === "done" || s.recent ? age(now, s.since, "finished just now", "finished {0} ago") : s.state === "need" ? age(now, s.since, "just asked", "waiting for {0}") : age(now, s.since, "just started", "running for {0}")]),
+    facts([project, s.state === "done" || s.recent ? age(now, s.since, "finished just now", "finished {0} ago") : s.state === "need" ? age(now, s.since, "just asked", "waiting for {0}") : s.state === "hold" ? t("asked {0} ago", ago(now, s.since)) : age(now, s.since, "just started", "running for {0}")]),
     el("p", "say", wants(s) ?? s.now),
+    relay(s),
     s.state === "need" && toChat(s),
     s.progress && [bar(s), el("p", "step", t("Step {0} of {1}, ~{2}%", s.progress.step, s.progress.total, s.progress.percent))],
     s.state === "work" && pulse(s.beats),
@@ -81,7 +82,7 @@ export function statusMap({ select, chat, amount, keep, changed, dropped }) {
     }
     Object.assign(n, more, { alive: true });
     n.box.dataset.chat = more.chat;
-    n.box.className = `box ${more.kind} is-${more.state}${more.selected ? " selected" : ""}${more.asks ? " asks" : ""}`;
+    n.box.className = `box ${more.kind} is-${more.state}${more.selected ? " selected" : ""}`;
     const text = JSON.stringify(signature);
     if (n.signature !== text) { n.signature = text; keep(n.box, () => n.box.replaceChildren(...build().flat(Infinity).filter(Boolean))); }
     return n;
@@ -100,8 +101,8 @@ export function statusMap({ select, chat, amount, keep, changed, dropped }) {
     for (const n of nodes.values()) n.alive = false;
     for (const s of [...cards].sort((a, b) => a.created - b.created)) {
       const project = projectOf(s.id), chosen = selected === s.id;
-      place(s.id, { kind: "chat", asks: !!s.asks, state: s.state, parent: seen.has(s.boss) ? s.boss : null, chat: s.id, depth: 0, selected: chosen && !agent, since: s.since },
-        [minute, project, s.title, s.state, s.doing, s.need?.text, s.now, s.progress, s.steps, s.beats, s.files, s.model, s.context, s.edited, s.errors, s.local], () => chatBox(s, project, now));
+      place(s.id, { kind: "chat", state: s.state, parent: seen.has(s.boss) ? s.boss : null, chat: s.id, depth: 0, selected: chosen && !agent, since: s.since },
+        [minute, project, s.title, s.state, s.doing, s.need?.text, s.now, s.holder, s.progress, s.steps, s.beats, s.files, s.model, s.context, s.edited, s.errors, s.local], () => chatBox(s, project, now));
       const { shown, over } = visible(s, most), add = (list, depth) => {
         for (const a of list) {
           place(`${s.id}/${a.id}`, { kind: "agent", state: a.state, parent: depth ? `${s.id}/${a.parent}` : s.id, chat: s.id, depth, selected: chosen && agent === a.id },
@@ -486,11 +487,14 @@ export function statusMap({ select, chat, amount, keep, changed, dropped }) {
   };
   root.onscroll = () => { follow(); wake(120); };
   new ResizeObserver(() => { if (root.isConnected) layout(); }).observe(root);
+  let calls = 0;
   const insist = setInterval(() => {
     if (!root.isConnected) return clearInterval(insist);
     if (document.hidden) return;
     const waiting = [...nodes.values()].filter(n => n.kind === "chat" && n.state === "need");
     for (const n of waiting) spark(n.id, true);
+    // Slower: what they wait for is not up to you.
+    if (calls++ % 2) for (const n of nodes.values()) if (n.state === "hold") spark(n.id, true);
     if (waiting.length > 1) { turn++; wake(60); }
   }, 4000);
 

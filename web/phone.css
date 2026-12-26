@@ -58,6 +58,8 @@ h2 span { font-weight: 400; color: var(--soft); }
 .cable .spark { stroke: var(--ink); stroke-width: 7; opacity: 0; }
 .cable.is-need .line { stroke: var(--hot); }
 .cable.is-need circle { fill: var(--hot); }
+.cable.is-hold .line { stroke: var(--busy); stroke-dasharray: .1 7; stroke-linecap: round; }
+.cable.is-hold circle { fill: var(--busy); }
 .cable.is-done .line, .cable.is-idle .line { stroke: var(--ready); }
 .cable.is-done circle, .cable.is-idle circle { fill: var(--ready); }
 .node { position: relative; margin: 0 0 12px calc(58px + var(--depth, 0) * 22px); padding: 11px 13px 12px; border-radius: 9px; }

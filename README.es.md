@@ -67,7 +67,7 @@ Arrastra las líneas entre secciones para cambiarles el tamaño, y lo de dentro 
 
 Cuando un chat lanza otros, Status lo pone en el centro y a sus chats alrededor, cada uno con sus subagentes. Sale como trabajando hasta que termina el último, y los mensajes entre ellos viajan por los cables.
 
-Si solo hablas con ese chat, díselo a Faro: con clic derecho sobre él, o al abrirlo, elige *Solo hablo con este chat* *(apagado de serie, y distinto para cada uno)*. Lo que los demás pregunten o terminen va entonces a él y no te reclama a ti. Si pasa un rato y no ha recogido una pregunta, Faro te la trae desde el chat que dirige, para que no se pierda nada. Los permisos, y las preguntas que dejan parado a un chat, te siguen llegando directamente, porque solo puedes contestarlos tú.
+Si solo hablas con ese chat, díselo a Faro: con clic derecho sobre él, o al abrirlo, elige *Solo hablo con este chat* *(apagado de serie, y distinto para cada uno)*. Lo que los demás pregunten o terminen va entonces a él y no te reclama a ti: mientras esperan su respuesta llevan un reloj de arena y un cable de puntos hasta él. Si pasa un rato y no ha recogido una pregunta, Faro te la trae desde el chat que dirige, para que no se pierda nada. Los permisos, y las preguntas que dejan parado a un chat, te siguen llegando directamente, porque solo puedes contestarlos tú.
 
 Faro no cambia lo que hacen tus chats, solo cómo los ves. Dile al que dirige que solo quieres hablar con él. Con *Reunir lo que queda por decidir* encendido, además sabe que le toca reunir las decisiones de los demás.
 

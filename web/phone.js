@@ -1,5 +1,5 @@
 import { setLang, t, translatePage } from "./i18n.js";
-import { $, age, ago, amount, bar, drawWheel, el, icon, limitRows, live, pitchOf, pulse, steps, tick, tightest, together, wants } from "./common.js";
+import { $, age, ago, amount, bar, drawWheel, el, icon, limitRows, live, pitchOf, pulse, relay, steps, tick, tightest, together, wants } from "./common.js";
 import { audible, changes, small } from "./events.js";
 import { sound } from "./sound.js";
 
@@ -23,7 +23,7 @@ const when = s => el("span", "soft", s.state === "done" ? t("finished") : age(da
 const facts = s => el("div", "foot", [find(s.boss) && `↳ ${find(s.boss).title}`, s.project, s.model, s.context > 0 && t("{0} context", amount(s.context))].filter(Boolean).map(f => el("span", "", f)));
 const waiting = s => el("article", "card is-need", el("div", "head", live(s), el("b", "", s.title), when(s)), el("p", "say", wants(s)), chat(s));
 function card(s) {
-  const on = open === s.id, head = button("tap", el("div", "head", live(s), el("b", "", s.title), when(s)), el("p", "say", s.now), bar(s), s.state === "work" && pulse(s.beats),
+  const on = open === s.id, head = button("tap", el("div", "head", live(s), el("b", "", s.title), when(s)), el("p", "say", s.now), bar(s), relay(s), s.state === "work" && pulse(s.beats),
     s.agents.length > 0 && el("ul", "helpers", s.agents.map(a => el("li", "", live(a), el("span", "", a.name)))));
   head.setAttribute("aria-expanded", on);
   head.dataset.id = s.id;
@@ -40,7 +40,7 @@ const part = (title, list, make) => list.length > 0 && el("section", "", el("h2"
 function panel() {
   const all = active(), rest = data.sessions.filter(s => !all.includes(s)), need = all.filter(s => s.state === "need").sort((a, b) => a.since - b.since);
   return [
-    part(t("Needs attention"), need, waiting), toDecide(), part(t("Live"), all.filter(s => s.state === "work"), card), part(t("Finished"), all.filter(s => !["need", "work"].includes(s.state)), card),
+    part(t("Needs attention"), need, waiting), toDecide(), part(t("Live"), all.filter(s => ["work", "hold"].includes(s.state)), card), part(t("Finished"), all.filter(s => !["need", "work", "hold"].includes(s.state)), card),
     rest.length > 0 && el("section", "", el("h2", "", t("Resting"), el("span", "", String(rest.length))), el("ul", "resting", rest.map(s => el("li", "", el("span", "", s.title), el("span", "soft", ago(data.now, s.since))))))
   ];
 }
@@ -58,7 +58,7 @@ function map() {
   const helpers = (s, parent, depth) => s.agents.filter(a => (s.agents.some(x => x.id === a.parent) ? a.parent : null) === parent).flatMap(a => { const n = box(a, "agent"); n.style.setProperty("--depth", level(s) + depth); n.boss = parent; n.owner = s.id; return [n, ...helpers(s, a.id, depth + 1)]; });
   const lamp = all.some(s => s.state === "need");
   return el("div", `map${lamp ? " lit" : ""}`, el("div", "hub", tower(), el("p", "", all.length ? t("Every cable is a session. A pulse is something it has just done.") : t("Nothing running"))),
-    all.flatMap(s => { const n = box(s, "session", el("p", "say", wants(s) ?? s.now), bar(s), s.state === "need" && chat(s)); n.style.setProperty("--depth", level(s)); return [n, ...helpers(s, null, 0)]; }));
+    all.flatMap(s => { const n = box(s, "session", el("p", "say", wants(s) ?? s.now), bar(s), relay(s), s.state === "need" && chat(s)); n.style.setProperty("--depth", level(s)); return [n, ...helpers(s, null, 0)]; }));
 }
 /** The cables are drawn once the boxes have their size. */
 function wire() {

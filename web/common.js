@@ -64,11 +64,12 @@ export const age = (now, ms, fresh, text = "{0}") => now - ms < 60_000 ? t(fresh
 export function status(s, now) {
   const text = {
     need: () => t("Needs you"),
+    hold: () => t("Waiting for “{0}”, {1}", s.holder, ago(now, s.since)),
     done: () => t("Finished, {0}", ago(now, s.since)),
     idle: () => t("Resting, {0}", ago(now, s.since)),
     work: () => s.progress ? t("~{0}%, step {1} of {2}", s.progress.percent, s.progress.step, s.progress.total) : t("Working, {0}", ago(now, s.since))
   }[s.state]();
-  return el("div", "status", icon(s.state), el("span", "", text));
+  return el("div", "status", icon(s.state === "hold" ? "idle" : s.state), el("span", "", text));
 }
 export const bar = s => s.progress && el("div", "bar", s.steps.map(step => el("i", step.status)));
 export const steps = s => el("ul", "steps", s.steps.map(step => el("li", step.status, step.text)));
@@ -81,6 +82,7 @@ const moves = {
   look: ["Reading or searching", ["M7 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M10 10l3 3"]],
   team: ["With its subagents", ["M8 6.900a1.100 1.100 0 1 0 0 2.200 1.100 1.100 0 0 0 0-2.200"], ...[0, 120, 240].map(turn => ["M8 1.700a1 1 0 1 0 0 2 1 1 0 0 0 0-2", turn])],
   wait: ["Waiting for you", ["M8 5.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5"], ["M8 5.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5"]],
+  hold: ["Waiting for the chat that started it", ["M4.200 3h7.600M4.200 13h7.600M5.200 3v1.900L10.800 11.100v1.900M10.800 3v1.900L5.200 11.100v1.900"]],
   done: ["Finished", ["M3 8.500l3.300 3.300L13 4.800"]],
   still: ["Resting", ["M8 5.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5"]]
 };
@@ -91,7 +93,7 @@ export function tick() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   setInterval(() => {
     if (document.hidden) return;
-    for (const n of document.querySelectorAll(".live, .bar .in_progress")) n.style.setProperty("--clock", phase());
+    for (const n of document.querySelectorAll(".live, .relay, .bar .in_progress")) n.style.setProperty("--clock", phase());
     for (const n of document.querySelectorAll(".fresh")) n.style.setProperty("--clock", `${n.dataset.at - Date.now()}ms`);
   }, 100);
 }
@@ -111,6 +113,15 @@ export function live(s) {
   box.title = t(label);
   box.setAttribute("role", "img");
   box.setAttribute("aria-label", t(label));
+  return box;
+}
+
+/** Who it is waiting for, with something on its way there. */
+export function relay(s) {
+  if (s.state !== "hold") return null;
+  const box = el("div", "relay", Array.from({ length: 3 }, (_, i) => { const dot = el("i"); dot.style.setProperty("--i", i); return dot; }), el("span", "", t("Waiting for “{0}”", s.holder)));
+  box.title = t("Waiting for “{0}”", s.holder);
+  box.style.setProperty("--clock", phase());
   return box;
 }
 

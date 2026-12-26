@@ -82,7 +82,7 @@ The icon also moves differently depending on what the agent is doing: writing, r
 
 When a chat starts others, Status puts it in the middle and its chats around it, each with its subagents. It shows as working until the last one finishes, and the messages between them travel along the cables.
 
-If that chat is the only one you talk to, say so: right-click it, or open it, and choose *I only talk to this chat* *(off by default, and separate for each one)*. What the others ask or finish then goes to it instead of claiming you. If it hasn't picked a question up after a while, Faro brings it to you from the chat in charge, so nothing is lost. Permissions, and questions that hold a chat up, still reach you directly, because only you can answer those.
+If that chat is the only one you talk to, say so: right-click it, or open it, and choose *I only talk to this chat* *(off by default, and separate for each one)*. What the others ask or finish then goes to it instead of claiming you: while they wait for its answer they show an hourglass, and a dotted cable to it. If it hasn't picked a question up after a while, Faro brings it to you from the chat in charge, so nothing is lost. Permissions, and questions that hold a chat up, still reach you directly, because only you can answer those.
 
 Faro can't change what your chats do, only how you see them. Tell the chat in charge that you only want to talk to it. With *List what is left to decide* turned on, it also knows it has to gather the decisions of the others.
 

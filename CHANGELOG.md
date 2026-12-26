@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.1
+
+- *I only talk to this chat* now counts for every chat it has started, also the ones Claude does not wake it up for. Before, those still claimed you.
+- A chat with a question for the one in charge has its own look: an hourglass, who it is waiting for and a dotted cable, instead of the green of the finished ones.
+- Fixed: with several levels, a chat in the middle could claim you even if you only talk to the one at the top.
+- To do: the boats float without the foam around the hull.
+
 ## 1.9.0
 
 - Stats: your computer, now. Whether your agents are weighing on it, the processor and the memory each chat takes with everything it has started, and the last 24 hours. Click a chat to go to it. On macOS and Linux.

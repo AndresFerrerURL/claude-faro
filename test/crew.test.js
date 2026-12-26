@@ -63,7 +63,10 @@ test("if you only talk to the chat in charge, what the others ask or finish goes
   let [a, b, c] = link(team({ state: "need", need: ask }), { now });
   assert.deepEqual([a.state, b.state, c.state, c.decisions.length], ["work", "need", "done", 1]);
   [a, b, c] = link(team({ state: "need", need: ask }), { now, solo });
-  assert.deepEqual([b.state, b.need, b.asks, b.now], ["idle", null, "Which server?", "Asks “a”: Which server?"]);
+  assert.deepEqual([b.state, b.doing, b.need, b.asks, b.now, b.holder], ["hold", "hold", null, "Which server?", "Which server?", "a"]);
+  // The same if Claude says that this one does not wake up the one in charge.
+  assert.equal(link(team({ state: "need", need: ask, waits: false }), { now, solo })[1].state, "hold");
+  assert.equal(link(team({ state: "need", need: ask, waits: false }), { now })[1].state, "need");
   assert.deepEqual([c.state, c.recent, c.decisions], ["idle", true, []]);
   // They have just finished: Claude is about to wake it up.
   assert.deepEqual([a.state, a.now], ["work", "Picking up what its chats bring"]);
@@ -79,7 +82,11 @@ test("if you only talk to the chat in charge, what the others ask or finish goes
   // Permissions and questions that hold a chat up can only be answered by you.
   for (const kind of ["permission", "question"]) assert.equal(link(team({ state: "need", need: { kind, text: "?" } }), { now, solo })[1].state, "need");
   // It also reaches the chats started by its chats.
-  assert.equal(link([card("a"), card("b", { boss: "a" }), card("c", { boss: "b", state: "need", need: ask })], { now, solo })[2].state, "idle");
+  assert.equal(link([card("a"), card("b", { boss: "a" }), card("c", { boss: "b", state: "need", need: ask })], { now, solo })[2].state, "hold");
+  // The one in the middle passes it on, and it still does not claim you: the one above does.
+  const chain = link([card("a", { state: "done", last: now - 600_000 }), card("b", { boss: "a", state: "done", last: now - 500_000, since: now - 500_000 }), card("c", { boss: "b", ...late })], { now, solo });
+  assert.deepEqual(chain.map(x => x.state), ["need", "hold", "hold"]);
+  assert.match(chain[1].now, /^“c” asks it/);
 });
 test("what happens between two boards", () => {
   const agent = { id: "x", state: "running", acts: 0, doing: "run" }, before = board(card("a"), card("b", { boss: "a", agents: [agent] }));
@@ -88,6 +95,9 @@ test("what happens between two boards", () => {
   assert.deepEqual(changes(before, board(card("a", { sent: [["b", 9]] }), card("b", { boss: "a", agents: [agent] }))), [{ kind: "message", id: "a", to: "b" }]);
   assert.deepEqual(changes(before, board(card("a"), card("b", { boss: "a", state: "done", agents: [{ ...agent, state: "finished" }] }))), [{ kind: "message", id: "b", to: "a" }, { kind: "done", id: "b" }, { kind: "agentDone", id: "b/x" }]);
   assert.deepEqual(kinds(changes(before, board(card("a", { state: "need" }), card("b", { errors: 1, acts: 1, doing: "write", agents: [agent, { ...agent, id: "y" }] }), card("c")))), ["need", "error", "start", "launch", "write"]);
+});
+test("asking the chat in charge is a message to it, not an end", () => {
+  assert.deepEqual(changes(board(card("a"), card("b", { boss: "a" })), board(card("a"), card("b", { boss: "a", state: "hold", doing: "hold" }))), [{ kind: "message", id: "b", to: "a" }]);
 });
 test("with a lot going on, small things are few and what needs you is always heard", () => {
   const many = [{ kind: "need", id: "a" }, ...Array.from({ length: 20 }, (_, i) => ({ kind: ["write", "run", "look"][i % 3], id: `s${i}` }))];

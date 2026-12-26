@@ -1,5 +1,5 @@
 import { LANGS, getLang, setLang, t, translatePage } from "./i18n.js";
-import { $, age, ago, amount, bar, clock as time, copy as clip, count, drawWheel, el, icon, lane, limitRows, live, pitchOf, pulse, status, steps, tick, tightest, together, wants } from "./common.js";
+import { $, age, ago, amount, bar, clock as time, copy as clip, count, drawWheel, el, icon, lane, limitRows, live, pitchOf, pulse, relay, status, steps, tick, tightest, together, wants } from "./common.js";
 import { flush, recall, remember, restore } from "./memory.js";
 import { audible, changes, small } from "./events.js";
 import { answering } from "./answer.js";
@@ -289,14 +289,14 @@ function pane(s) {
   const helpers = s.agents.filter(a => a.state === "running");
   const b = el("article", "pane", el("div", "head", live(s), el("b", "", s.title), el("span", "soft", s.state === "done" ? t("finished") : age(now, s.since, "now")), s.local && jump(s)),
     // If what is pending is already shown in full on the left, colour is enough here.
-    s.state === "need" ? view === "panel" && !hidden.has("needs") ? el("div", "waits", wants(s)) : el("div", "ask", el("b", "", wants(s))) : el("div", "now", el("p", "", s.now), bar(s)),
+    s.state === "need" ? view === "panel" && !hidden.has("needs") ? el("div", "waits", wants(s)) : el("div", "ask", el("b", "", wants(s))) : el("div", "now", el("p", "", s.now), bar(s), relay(s)),
     s.state === "work" && pulse(s.beats),
     helpers.length > 0 && el("ul", "helpers", helpers.slice(0, 4).map(a => el("li", "", live(a), el("span", "cut", a.name))), helpers.length > 4 && el("li", "soft", t("and {0} more", helpers.length - 4))),
     el("div", "foot", [find(s.boss) && `↳ ${find(s.boss).title}`, projectOf(s.id), s.model, s.context > 0 && t("{0} context", amount(s.context)), many(s.errors, "error", "errors"), s.decisions.length > 0 && t("{0} to decide", s.decisions.length)].filter(Boolean).map(t => el("span", "", t))));
   b.dataset.key = b.dataset.pane = b.dataset.chat = s.id;
   return b;
 }
-const paneSign = s => [s.id, s.title, s.local, s.state, s.doing, s.need?.text, s.now, s.steps, s.beats, s.model, s.context, s.edited, s.errors, s.decisions.length, find(s.boss)?.title, s.agents.filter(a => a.state === "running").map(a => [a.name, a.doing]), projectOf(s.id)];
+const paneSign = s => [s.id, s.title, s.local, s.state, s.doing, s.need?.text, s.now, s.holder, s.steps, s.beats, s.model, s.context, s.edited, s.errors, s.decisions.length, find(s.boss)?.title, s.agents.filter(a => a.state === "running").map(a => [a.name, a.doing]), projectOf(s.id)];
 /** What is running, what is waiting for you and what finished recently. The rest, in the search. */
 const active = () => together(cards().filter(s => s.state !== "idle" || s.recent));
 function fillWall(minute, list) {
@@ -523,7 +523,7 @@ function float(box, x, y, up) {
 function menu(s, x, y) {
   const boss = leader(s), mark = { id: s.id, stamp: s.stamp };
   options(s.title, [s.local && [t("Go to chat"), "chat", () => open(s)],
-    (s.state === "need" || s.state === "done") && [t("Mark as seen"), "done", () => act("seen", mark)],
+    ["need", "done", "hold"].includes(s.state) && [t("Mark as seen"), "done", () => act("seen", mark)],
     (s.state === "done" || s.recent) && [t("Remove from here"), "close", () => { act("remove", mark); toast(t("Removed. If you want it back, look for it with ⌘K.")); }, "closes"],
     s.removed && [t("Show again"), "back", () => act("restore", mark)],
     boss && [boss.solo ? t("Let its chats ask me too") : t("I only talk to “{0}”", boss.title), boss.solo ? "status" : "chat", () => through(boss, !boss.solo)],
@@ -592,7 +592,7 @@ function session(s, minute, inMap) {
     const boss = find(s.boss), up = boss && el("button", "link", boss.title);
     if (up) up.onclick = () => focusOn(boss.id);
     return [up && [el("h3", "", t("Launched by")), up], s.steps.length > 0 && [el("h3", "", t("Steps")), steps(s)],
-      crew.length > 0 && [el("h3", "", t("Chats it started")), el("div", "agents", crew.map(c => { const b = el("button", "", el("span", "", c.title), el("span", "", { work: t("Working"), need: t("Needs you") }[c.state] ?? t("Finished"))); b.onclick = () => focusOn(c.id); return b; })), only(s)],
+      crew.length > 0 && [el("h3", "", t("Chats it started")), el("div", "agents", crew.map(c => { const b = el("button", "", el("span", "", c.title), el("span", "", { work: t("Working"), need: t("Needs you"), hold: t("Waiting for this chat") }[c.state] ?? t("Finished"))); b.onclick = () => focusOn(c.id); return b; })), only(s)],
       s.agents.length > 0 && [el("h3", "", t("Subagents")), el("div", "agents", s.agents.map(a => { const b = el("button", "", el("span", "", a.name), el("span", "", { running: ago(now, a.started), finished: t("Finished"), quiet: t("Quiet") }[a.state])); b.onclick = () => focusOn(s.id, a.id); return b; }))],
       el("h3", "", t("Details")), el("dl", "facts", facts.filter(f => f[1]).flatMap(([name, value]) => [el("dt", "", name), el("dd", "", String(value))])),
       s.spans.length > 0 && [el("h3", "", t("Last 3 hours")), lane(s, now, 3)],
@@ -636,7 +636,7 @@ function projectPicker(s, project) {
   return el("div", "actions", pick, project !== "General" && rename);
 }
 function dismiss(s) {
-  if (s.state === "need" || s.state === "done") return button(t("Seen"), "", () => act("seen", { id: s.id, stamp: s.stamp }));
+  if (["need", "done", "hold"].includes(s.state)) return button(t("Seen"), "", () => act("seen", { id: s.id, stamp: s.stamp }));
   if (s.recent) return button(t("Remove from here"), "", () => act("remove", { id: s.id, stamp: s.stamp }));
   if (s.removed) return button(t("Show again"), "", () => act("restore", { id: s.id, stamp: s.stamp }));
   return null;

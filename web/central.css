@@ -76,7 +76,6 @@ textarea.words::placeholder { color: var(--soft); opacity: 1; }
 .harbour .water { position: absolute; z-index: 2; left: 0; bottom: -22px; width: 100%; height: 34px; pointer-events: none; }
 .water .deep { fill: var(--lane); }
 .water .skin { fill: none; stroke: var(--ink); stroke-width: 1.5; }
-.water .foam { fill: color-mix(in srgb, var(--ground) 92%, var(--ink)); }
 .water .ripple { fill: none; stroke: var(--soft); stroke-width: 1.3; stroke-linecap: round; }
 .fleet { position: absolute; bottom: -37px; height: 82px; width: calc(50% - 62px); display: flex; flex-wrap: wrap; align-items: start; align-content: start; gap: 60px 26px; overflow: hidden; }
 .fleet.east { right: 0; }
@@ -165,9 +164,9 @@ main:has(.dock:not([hidden])) ~ #toast { bottom: 108px; }
 .opener:hover { color: var(--ink); }
 .opener .icon { font-size: .6875rem; stroke-width: 2.2; transition: rotate .2s cubic-bezier(.2, .8, .2, 1); }
 .open .opener .icon { rotate: 90deg; }
-.hold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .24s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
-.open .hold { grid-template-rows: 1fr; opacity: 1; }
-.hold > ul { min-height: 0; overflow: hidden; }
+.over > .hold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .24s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
+.over.open > .hold { grid-template-rows: 1fr; opacity: 1; }
+.over > .hold > ul { min-height: 0; overflow: hidden; }
 .todo .module > div { position: relative; }
 .todo .leaving { position: absolute; pointer-events: none; }
 .todo li .words { text-decoration: line-through transparent; transition: color .2s, text-decoration-color .2s; }
@@ -439,6 +438,8 @@ h3 { font-size: .8125rem; font-weight: 640; margin: 18px 0 6px; }
 .cable.is-finished circle { fill: color-mix(in srgb, var(--ready) 38%, var(--ground)); }
 .cable.is-quiet circle { fill: var(--track); }
 .cable.is-quiet .line { stroke-dasharray: 2 8; }
+.cable.is-hold .line { stroke: var(--busy); stroke-dasharray: .1 9; }
+.cable.is-hold circle { fill: var(--busy); }
 .cable .spark { fill: none; stroke: var(--ink); stroke-width: 8; stroke-linecap: round; }
 .cable.agent .spark { stroke-width: 6.5; }
 .letter rect { fill: var(--mind); stroke: var(--ground); stroke-width: 2; }
@@ -476,7 +477,7 @@ h3 { font-size: .8125rem; font-weight: 640; margin: 18px 0 6px; }
 .tight .box .edits, .tight .box .step, .tight .box.agent .facts-line, .tight .box.chat:not(.is-need) > .facts-line:last-child { display: none; }
 .tight .box .say { -webkit-line-clamp: 2; margin-top: 4px; }
 .tight .box.agent .say, .tight .box.is-idle .say, .tight .box.is-done .say { -webkit-line-clamp: 1; }
-.tight .box.asks .say { -webkit-line-clamp: 3; }
+.tight .box.is-hold .say { -webkit-line-clamp: 3; }
 .tight .box .beats { height: 12px; margin-top: 5px; }
 
 /* A session is a filled box; a subagent, just its outline. */
@@ -806,7 +807,6 @@ body.alone .big > .head .tool { display: none; }
 }
 @media (max-width: 780px) { .big > .bodies { display: block; } .big .right { border-left: 0; border-top: 1px solid var(--line); } }
 @media (prefers-color-scheme: dark) {
-  .water .foam { fill: color-mix(in srgb, var(--ink) 20%, var(--lane)); }
   :root { --p1: #338ced; --p2: #00a888; --p3: #d28e05; --p4: #e24d8b; --p5: #0aac23; --p6: #9887ef; --p7: #eb6263; }
   .stage { --wire: #56575c; }
   .box.chat { --edge: #f4f4f4; --ground: #232427; }
@@ -814,4 +814,4 @@ body.alone .big > .head .tool { display: none; }
   .near { stop-opacity: .55; }
   .far { stop-opacity: .04; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .box, .drawer, .harbour, .live *, .bar i::after, .fresh, .night * { animation: none !important; } .bar i::after { display: none; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .box, .drawer, .harbour, .relay i, .live *, .bar i::after, .fresh, .night * { animation: none !important; } .bar i::after { display: none; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }

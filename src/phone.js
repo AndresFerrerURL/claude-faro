@@ -11,7 +11,7 @@ export function phoneSnapshot(columns, plan, { sounds = [], prefs = {}, stats = 
     // Totals and names of projects: no files, no words.
     stats,
     sessions: columns.flatMap(({ name: project, cards }) => cards.map(c => ({
-      id: c.id, project, title: c.title, state: c.state, recent: c.recent, doing: c.doing, need: c.need, request: !!c.request, now: c.now, since: c.since,
+      id: c.id, project, title: c.title, state: c.state, recent: c.recent, doing: c.doing, need: c.need, request: !!c.request, now: c.now, holder: c.holder, since: c.since,
       progress: c.progress, steps: c.steps, beats: c.beats, acts: c.acts, model: c.model, context: c.context, errors: c.errors,
       // Only between the chats it can see: to its subagents, or to a chat that is not here, there is nothing to draw.
       boss: c.boss, sent: c.sent.filter(([to]) => here.has(to)),
